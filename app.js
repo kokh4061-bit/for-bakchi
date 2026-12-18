@@ -1,4 +1,4 @@
-var afsWant=false;
+var afsWant=false,busyOn=false;
 {
 const $=i=>document.getElementById(i),E=Engine,main=$('main'),NS='http://www.w3.org/2000/svg';
 pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';
@@ -44,7 +44,7 @@ async function list(){const a=(await tx('readonly',o=>o.getAll())||[]).sort((x,y
 let bzT=0,bzF=0;const fitBusy=()=>{const b=$('busy'),r=document.getElementById('main').getBoundingClientRect();Object.assign(b.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})};new ResizeObserver(()=>{if(!$('busy').hidden)fitBusy()}).observe(document.getElementById('main'));addEventListener('resize',()=>{if(!$('busy').hidden)fitBusy()});
 const trackBusy=()=>{if($('busy').hidden)return;fitBusy();requestAnimationFrame(trackBusy)};
 const painted=()=>Promise.race([new Promise(r=>setTimeout(r,1500)),(async()=>{for(let k=0;k<3;k++)await new Promise(r=>requestAnimationFrame(r));await Promise.all(pages.filter(p=>p.vis&&p.task).map(p=>p.task.promise.catch(()=>{})));await new Promise(r=>requestAnimationFrame(r))})()]);
-const busy=m=>{const b=$('busy');clearTimeout(bzF);if(m){$('busyT').textContent=m;if(b.hidden&&!bzT)bzT=setTimeout(()=>{bzT=0;b.classList.remove('out');fitBusy();b.hidden=false;requestAnimationFrame(trackBusy)},300);else if(!b.hidden)b.classList.remove('out')}else{clearTimeout(bzT);bzT=0;if(!b.hidden)bzF=setTimeout(()=>{b.classList.add('out');bzF=setTimeout(()=>{b.hidden=true;b.classList.remove('out')},250)},150);if(afsWant)afsAfterLoad()}};
+const busy=m=>{const b=$('busy');clearTimeout(bzF);busyOn=!!m;if(m){$('busyT').textContent=m;if(b.hidden&&!bzT)bzT=setTimeout(()=>{bzT=0;b.classList.remove('out');fitBusy();b.hidden=false;requestAnimationFrame(trackBusy)},300);else if(!b.hidden)b.classList.remove('out')}else{clearTimeout(bzT);bzT=0;if(!b.hidden)bzF=setTimeout(()=>{b.classList.add('out');bzF=setTimeout(()=>{b.hidden=true;b.classList.remove('out')},250)},150);if(afsWant)afsAfterLoad()}};
 const load=bytes=>pdfjsLib.getDocument({data:bytes.slice(0),isEvalSupported:false,verbosity:0}).promise;
 async function parse(d){const P=[];for(let i=1;i<=d.numPages;i++){busy(`악보를 읽는 중 (${i}/${d.numPages}쪽)`);const p=await d.getPage(i);const tc=await p.getTextContent().catch(()=>null);P.push(E.page(E.shapes(await p.getOperatorList(),pdfjsLib.OPS,p.view),E.lines(tc,p.view)))}return E.merge(P)}
 function setForm(bars){for(const b of bars)delete b.sec;for(const x of E.form(bars)||[])bars[x.s].sec=x.name}
@@ -65,7 +65,7 @@ const ANDROID=/Android/i.test(navigator.userAgent)||navigator.userAgentData?.pla
 const AFS=ANDROID&&matchMedia('(display-mode: standalone)').matches&&!!document.fullscreenEnabled;
 let afsPick=0;
 // 로딩이 끝나고 연습 화면이 다 보인 다음에 전체 화면으로 들어간다
-const afsAfterLoad=()=>{let n=0;const t=setInterval(()=>{if(!afsWant||++n>40){clearInterval(t);return}if($('busy').hidden&&!bzT){clearInterval(t);afsWant=false;afsOn(1)}},100)};
+const afsAfterLoad=()=>setTimeout(()=>{if(afsWant&&!busyOn){afsWant=false;afsOn(1)}},40);
 const afsOn=f=>{if(!AFS||!(song||f)||document.fullscreenElement||document.querySelector('dialog[open]'))return;document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})};
 const afsOff=()=>{if(AFS&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
 if(AFS){
