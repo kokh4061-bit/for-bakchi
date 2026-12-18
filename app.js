@@ -169,9 +169,20 @@ function follow(force){const b=song?.bars[seq()[pos]];if(!b||editing)return;cons
   if(wide){const x0=p.el.offsetLeft+b.x0*k,x1=p.el.offsetLeft+b.x1*k,nb=song.bars[seq()[pos+1]],ahead=nb&&nb.pg===b.pg&&nb.line===b.line?p.el.offsetLeft+nb.x1*k:x1;if(force||nl||x0<L+il+4||Math.min(ahead,x0+W-2*mx)>L+W-mx)x=x0-mx-il}
   else if(L)x=0;
   if(y===null&&x===null)return;fx=x;
+  if(playing&&!force){if(y!==null){tgtY=Math.max(0,Math.min(main.scrollHeight-H,y));cY=top}cX=L;return}
   main.scrollTo({top:y===null?top:Math.max(0,y),left:x===null?L:Math.max(0,x),behavior:calm.matches||force||(x!==null&&(x<L-4||x-L>W*.8))?'auto':'smooth'})}
-// 마디 하나가 화면보다 넓을 때(크게 확대): 커서가 화면 가운데를 넘으면 앞쪽이 보이게 미리 넘긴다
-let fx=null;function chase(){if(!playing)return;const c=$('cur');if(!c||c.hidden)return;const W=main.clientWidth;if(main.scrollWidth<=W+4)return;const cx=c.offsetLeft,L=main.scrollLeft,mx=Math.min(90,Math.max(24,W*.1));if(cx>L+W*.55){const t=Math.max(0,cx-mx-insets()[0]);if(fx!==null&&Math.abs(fx-t)<8)return;fx=t;main.scrollTo({left:t,behavior:calm.matches?'auto':'smooth'})}}
+// 재생 중 화면 이동: 마디마다 툭툭 넘기지 않고, 커서를 화면 왼쪽 35% 지점에 두고 계속 부드럽게 따라간다(앞쪽 65%가 미리 보임).
+// 줄이 바뀌어 크게 움직일 때도 순간이동 대신 짧게 미끄러지듯 이동한다.
+let fx=null,tgtX=null,tgtY=null,cX=0,cY=0,chT=0;
+function chase(){if(!playing)return;const now=performance.now(),dt=now-chT>200?16:now-chT;chT=now;
+  const W=main.clientWidth,wide=main.scrollWidth>W+4,c=$('cur');
+  if(wide&&c&&!c.hidden)tgtX=Math.max(0,Math.min(main.scrollWidth-W,c.offsetLeft-W*.35-insets()[0]/2));else if(!wide)tgtX=null;
+  if(tgtX===null&&tgtY===null)return;
+  const L=main.scrollLeft,T=main.scrollTop;if(Math.abs(cX-L)>3)cX=L;if(Math.abs(cY-T)>3)cY=T;
+  const ease=(cur,t,ms)=>{if(calm.matches)return t;const d=t-cur;return Math.abs(d)<.5?t:cur+d*(1-Math.exp(-dt/ms))};
+  if(tgtX!==null)cX=ease(cX,tgtX,tgtX<cX-W*.5?60:120);
+  if(tgtY!==null){cY=ease(cY,tgtY,170);if(cY===tgtY)tgtY=null}
+  main.scrollTo(cX,cY)}
 
 // ---- 메트로놈: 오디오 시계로 미리 예약 ----
 let ac=null,bus=null,timer=0,raf=0,playing=false,nx=null,vis=[],lock=null;
