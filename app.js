@@ -165,12 +165,13 @@ function follow(force){const b=song?.bars[seq()[pos]];if(!b||editing)return;cons
     else{const nx=song.bars.find(q=>q.line===b.line+1),ok=T(b)>=top-2&&B(nx||b)<=top+H-m;if(!ok||force)y=T(b)-m}
   }
   // 확대해서 옆으로 넘치면: 마디가 오른쪽 여유 칸에 닿거나 왼쪽으로 벗어나면 그 마디가 왼쪽에 오게 넘긴다
-  if(wide){const x0=p.el.offsetLeft+b.x0*k,x1=p.el.offsetLeft+b.x1*k;if(force||nl||x0<L+il+4||Math.min(x1,x0+W-2*mx)>L+W-mx)x=x0-mx-il}
+  // 앞을 미리 보이게: 다음 마디까지 화면에 다 들어오지 않으면 지금 마디를 왼쪽으로 붙여서 그 뒤를 넓게 보여 준다
+  if(wide){const x0=p.el.offsetLeft+b.x0*k,x1=p.el.offsetLeft+b.x1*k,nb=song.bars[seq()[pos+1]],ahead=nb&&nb.pg===b.pg&&nb.line===b.line?p.el.offsetLeft+nb.x1*k:x1;if(force||nl||x0<L+il+4||Math.min(ahead,x0+W-2*mx)>L+W-mx)x=x0-mx-il}
   else if(L)x=0;
   if(y===null&&x===null)return;fx=x;
   main.scrollTo({top:y===null?top:Math.max(0,y),left:x===null?L:Math.max(0,x),behavior:calm.matches||force||(x!==null&&(x<L-4||x-L>W*.8))?'auto':'smooth'})}
-// 마디 하나가 화면보다 넓을 때(크게 확대): 재생 중 커서가 오른쪽 끝에 닿으면 따라간다
-let fx=null;function chase(){if(!playing)return;const c=$('cur');if(!c||c.hidden)return;const W=main.clientWidth;if(main.scrollWidth<=W+4)return;const cx=c.offsetLeft,L=main.scrollLeft,mx=Math.min(90,Math.max(24,W*.1));if(cx>L+W-mx/2){const t=Math.max(0,cx-mx-insets()[0]);if(fx!==null&&Math.abs(fx-t)<8)return;fx=t;main.scrollTo({left:t,behavior:calm.matches?'auto':'smooth'})}}
+// 마디 하나가 화면보다 넓을 때(크게 확대): 커서가 화면 가운데를 넘으면 앞쪽이 보이게 미리 넘긴다
+let fx=null;function chase(){if(!playing)return;const c=$('cur');if(!c||c.hidden)return;const W=main.clientWidth;if(main.scrollWidth<=W+4)return;const cx=c.offsetLeft,L=main.scrollLeft,mx=Math.min(90,Math.max(24,W*.1));if(cx>L+W*.55){const t=Math.max(0,cx-mx-insets()[0]);if(fx!==null&&Math.abs(fx-t)<8)return;fx=t;main.scrollTo({left:t,behavior:calm.matches?'auto':'smooth'})}}
 
 // ---- 메트로놈: 오디오 시계로 미리 예약 ----
 let ac=null,bus=null,timer=0,raf=0,playing=false,nx=null,vis=[],lock=null;
