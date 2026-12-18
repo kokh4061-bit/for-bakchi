@@ -153,11 +153,24 @@ function paint(){for(const p of pages)p.sv.textContent='';
 function mark(){document.querySelectorAll('.pg .now').forEach(e=>e.classList.remove('now'));const i=seq()[pos];if(song&&i!=null)document.querySelector(`.pg [data-b="${i}"]`)?.classList.add('now')}
 function cursor(f=0){const c=$('cur');if(!c)return;const b=song?.bars[seq()[pos]];if(!b||editing||!pages[b.pg]){c.hidden=true;return}const p=pages[b.pg],k=p.el.clientWidth/p.W;c.hidden=false;c.style.left=p.el.offsetLeft+(b.cx+(b.x1-b.cx)*Math.min(1,f))*k+'px';c.style.top=p.el.offsetTop+(b.y0-10)*k+'px';c.style.height=(b.y1-b.y0+22)*k+'px'}
 let lastLine=null;const calm=matchMedia('(prefers-reduced-motion:reduce)');
-function follow(force){const b=song?.bars[seq()[pos]];if(!b||editing)return;const key=b.pg+':'+b.line;if(key===lastLine&&!force)return;lastLine=key;const p=pages[b.pg];if(!p)return;const k=p.el.clientWidth/p.W,T=q=>pages[q.pg].el.offsetTop+(q.y0-32)*k,B=q=>pages[q.pg].el.offsetTop+(q.y1+14)*k,top=main.scrollTop,H=main.clientHeight,x=p.el.offsetLeft+b.x0*k;
-  // 한 쪽이 다 보이면 쪽 단위로 넘기고, 아니면 다음 줄까지 보이는 동안은 움직이지 않는다
-  let y;if(p.el.clientHeight<=H+6)y=p.el.offsetTop-Math.max(0,(H-p.el.clientHeight)/2);
-  else{const nx=song.bars.find(q=>q.line===b.line+1),ok=T(b)>=top-2&&B(nx||b)<=top+H;if(ok&&!force)return;y=T(b)-8}
-  main.scrollTo({top:Math.max(0,y),left:main.scrollWidth>main.clientWidth+4?Math.max(0,x-40-insets()[0]):0,behavior:calm.matches||force?'auto':'smooth'})}
+function follow(force){const b=song?.bars[seq()[pos]];if(!b||editing)return;const p=pages[b.pg];if(!p)return;
+  const key=b.pg+':'+b.line,nl=key!==lastLine;lastLine=key;
+  const k=p.el.clientWidth/p.W,T=q=>pages[q.pg].el.offsetTop+(q.y0-32)*k,B=q=>pages[q.pg].el.offsetTop+(q.y1+14)*k,top=main.scrollTop,H=main.clientHeight,W=main.clientWidth,L=main.scrollLeft,il=insets()[0];
+  // 위아래 여유: 화면 높이의 15% (36~140px). 다음 줄이 아래 여유 칸에 닿으면 미리 넘기고, 넘길 때도 현재 줄 위로 여유를 둔다
+  const m=Math.min(140,Math.max(36,H*.15)),mx=Math.min(90,Math.max(24,W*.1)),wide=main.scrollWidth>W+4;
+  let y=null,x=null;
+  if(nl||force){
+    // 한 쪽이 다 보이면 쪽 단위로 넘긴다
+    if(p.el.clientHeight<=H+6)y=p.el.offsetTop-Math.max(0,(H-p.el.clientHeight)/2);
+    else{const nx=song.bars.find(q=>q.line===b.line+1),ok=T(b)>=top-2&&B(nx||b)<=top+H-m;if(!ok||force)y=T(b)-m}
+  }
+  // 확대해서 옆으로 넘치면: 마디가 오른쪽 여유 칸에 닿거나 왼쪽으로 벗어나면 그 마디가 왼쪽에 오게 넘긴다
+  if(wide){const x0=p.el.offsetLeft+b.x0*k,x1=p.el.offsetLeft+b.x1*k;if(force||nl||x0<L+il+4||Math.min(x1,x0+W-2*mx)>L+W-mx)x=x0-mx-il}
+  else if(L)x=0;
+  if(y===null&&x===null)return;fx=x;
+  main.scrollTo({top:y===null?top:Math.max(0,y),left:x===null?L:Math.max(0,x),behavior:calm.matches||force||(x!==null&&(x<L-4||x-L>W*.8))?'auto':'smooth'})}
+// 마디 하나가 화면보다 넓을 때(크게 확대): 재생 중 커서가 오른쪽 끝에 닿으면 따라간다
+let fx=null;function chase(){if(!playing)return;const c=$('cur');if(!c||c.hidden)return;const W=main.clientWidth;if(main.scrollWidth<=W+4)return;const cx=c.offsetLeft,L=main.scrollLeft,mx=Math.min(90,Math.max(24,W*.1));if(cx>L+W-mx/2){const t=Math.max(0,cx-mx-insets()[0]);if(fx!==null&&Math.abs(fx-t)<8)return;fx=t;main.scrollTo({left:t,behavior:calm.matches?'auto':'smooth'})}}
 
 // ---- 메트로놈: 오디오 시계로 미리 예약 ----
 let ac=null,bus=null,timer=0,raf=0,playing=false,nx=null,vis=[],lock=null;
@@ -188,7 +201,7 @@ function sched(){const ahead=document.hidden?1.6:A?.3:.14;while(nx&&nx.t<ac.curr
 function frame(){if(!playing)return;const now=ac.currentTime-(ac.outputLatency||0);let v=null;while(vis.length>1&&vis[1].t<=now)vis.shift();v=vis[0];
   if(v&&v.t<=now){if(v.end){stop();pos=0;mark();cursor();follow(true);ui();return}
     if(v.o!==pos){pos=v.o;mark();follow();ui()}
-    const b=v.beat+Math.min(1,(now-v.t)/v.sec)*v.dur;lamp(Math.floor(v.beat)%v.n,v.n,v.c);if(song){const f=v.c?0:b/v.len;cursor(f);bar(f)}}
+    const b=v.beat+Math.min(1,(now-v.t)/v.sec)*v.dur;lamp(Math.floor(v.beat)%v.n,v.n,v.c);if(song){const f=v.c?0:b/v.len;cursor(f);bar(f);chase()}}
   raf=requestAnimationFrame(frame)}
 let lampKey='';function lamp(i,n,c){const k=i+'/'+n+(c||'');if(k===lampKey)return;lampKey=k;const el=$('beats');if(el.children.length!==n)el.innerHTML=Array.from({length:n},(_,j)=>`<i${j?'':' class="s"'}></i>`).join('');[...el.children].forEach((e,j)=>e.classList.toggle('on',c?j<=i:j===i))}
 // 아이폰은 무음 모드에서 웹 오디오를 끈다. 음악 재생으로 알려서 무음이어도 들리게 한다
