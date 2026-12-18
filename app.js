@@ -154,7 +154,7 @@ function mark(){document.querySelectorAll('.pg .now').forEach(e=>e.classList.rem
 function cursor(f=0){const c=$('cur');if(!c)return;const b=song?.bars[seq()[pos]];if(!b||editing||!pages[b.pg]){c.hidden=true;return}const p=pages[b.pg],k=p.el.clientWidth/p.W;c.hidden=false;c.style.left=p.el.offsetLeft+(b.cx+(b.x1-b.cx)*Math.min(1,f))*k+'px';c.style.top=p.el.offsetTop+(b.y0-10)*k+'px';c.style.height=(b.y1-b.y0+22)*k+'px'}
 let lastLine=null;const calm=matchMedia('(prefers-reduced-motion:reduce)');
 function follow(force){const b=song?.bars[seq()[pos]];if(!b||editing)return;const p=pages[b.pg];if(!p)return;
-  const key=b.pg+':'+b.line,nl=key!==lastLine;lastLine=key;
+  const key=b.pg+':'+b.line,nl=key!==lastLine;lastLine=key;if(nl&&!glide)lastGlide=-1;
   const k=p.el.clientWidth/p.W,T=q=>pages[q.pg].el.offsetTop+(q.y0-32)*k,B=q=>pages[q.pg].el.offsetTop+(q.y1+14)*k,top=main.scrollTop,H=main.clientHeight,W=main.clientWidth,L=main.scrollLeft,il=insets()[0];
   // 위아래 여유: 화면 높이의 15% (36~140px). 다음 줄이 아래 여유 칸에 닿으면 미리 넘기고, 넘길 때도 현재 줄 위로 여유를 둔다
   const m=Math.min(140,Math.max(36,H*.15)),mx=Math.min(90,Math.max(24,W*.1)),wide=main.scrollWidth>W+4;
@@ -169,13 +169,25 @@ function follow(force){const b=song?.bars[seq()[pos]];if(!b||editing)return;cons
   if(wide){const x0=p.el.offsetLeft+b.x0*k,x1=p.el.offsetLeft+b.x1*k,nb=song.bars[seq()[pos+1]],ahead=nb&&nb.pg===b.pg&&nb.line===b.line?p.el.offsetLeft+nb.x1*k:x1;if(force||nl||x0<L+il+4||Math.min(ahead,x0+W-2*mx)>L+W-mx)x=x0-mx-il}
   else if(L)x=0;
   if(y===null&&x===null)return;fx=x;
+  if(playing&&!force&&glide)return;
   if(playing&&!force){if(y!==null){tgtY=Math.max(0,Math.min(main.scrollHeight-H,y));cY=top}cX=L;return}
   main.scrollTo({top:y===null?top:Math.max(0,y),left:x===null?L:Math.max(0,x),behavior:calm.matches||force||(x!==null&&(x<L-4||x-L>W*.8))?'auto':'smooth'})}
 // 재생 중 화면 이동: 마디마다 툭툭 넘기지 않고, 커서를 화면 왼쪽 35% 지점에 두고 계속 부드럽게 따라간다(앞쪽 65%가 미리 보임).
 // 줄이 바뀌어 크게 움직일 때도 순간이동 대신 짧게 미끄러지듯 이동한다.
 let fx=null,tgtX=null,tgtY=null,cX=0,cY=0,chT=0;
-function chase(){if(!playing)return;const now=performance.now(),dt=now-chT>200?16:now-chT;chT=now;
-  const W=main.clientWidth,wide=main.scrollWidth>W+4,c=$('cur');
+// 미리 출발: 줄의 마지막 마디가 끝나기 조금 전에, 다음 줄 첫 자리로 빠르게(거리와 상관없이 짧은 시간에) 옮겨 간다
+let glide=null,lastGlide=-1;const GL_LEAD=170,GL_MS=300,easeIO=t=>t<.5?2*t*t:1-2*(1-t)*(1-t);
+function nextSpot(nb,W,H){const p=pages[nb.pg];if(!p)return null;const k=p.el.clientWidth/p.W,T=main.scrollTop,m=Math.min(140,Math.max(36,H*.15));
+  const x=main.scrollWidth>W+4?Math.max(0,Math.min(main.scrollWidth-W,p.el.offsetLeft+nb.cx*k-W*.35-insets()[0]/2)):main.scrollLeft;
+  let y=T;if(p.el.clientHeight<=H+6)y=p.el.offsetTop-Math.max(0,(H-p.el.clientHeight)/2);
+  else{const Tn=p.el.offsetTop+(nb.y0-32)*k,nn=song.bars.find(q=>q.pg===nb.pg&&q.line===nb.line+1)||nb,Bn=pages[nn.pg].el.offsetTop+(nn.y1+14)*k;if(!(Tn>=T-2&&Bn<=T+H-m))y=Tn-m}
+  return{x,y:Math.max(0,Math.min(main.scrollHeight-H,y))}}
+function chase(rem){if(!playing)return;const now=performance.now(),dt=now-chT>200?16:now-chT;chT=now;
+  const W=main.clientWidth,H=main.clientHeight,wide=main.scrollWidth>W+4,c=$('cur');
+  if(glide){const e=easeIO(Math.min(1,(now-glide.t0)/glide.ms));cX=glide.x0+(glide.x1-glide.x0)*e;cY=glide.y0+(glide.y1-glide.y0)*e;main.scrollTo(cX,cY);if(e<1)return;glide=null;tgtY=null;tgtX=cX;return}
+  if(rem!=null&&rem<=GL_LEAD&&!calm.matches){const b=song.bars[seq()[pos]],nb=song.bars[seq()[pos+1]];
+    if(b&&nb&&(nb.pg!==b.pg||nb.line!==b.line)&&lastGlide!==pos){const t=nextSpot(nb,W,H);
+      if(t&&(Math.abs(t.x-main.scrollLeft)>4||Math.abs(t.y-main.scrollTop)>4)){glide={from:pos,t0:now,ms:GL_MS,x0:main.scrollLeft,y0:main.scrollTop,x1:t.x,y1:t.y};lastGlide=pos;return}}}
   if(wide&&c&&!c.hidden)tgtX=Math.max(0,Math.min(main.scrollWidth-W,c.offsetLeft-W*.35-insets()[0]/2));else if(!wide)tgtX=null;
   if(tgtX===null&&tgtY===null)return;
   const L=main.scrollLeft,T=main.scrollTop;if(Math.abs(cX-L)>3)cX=L;if(Math.abs(cY-T)>3)cY=T;
@@ -213,7 +225,7 @@ function sched(){const ahead=document.hidden?1.6:A?.3:.14;while(nx&&nx.t<ac.curr
 function frame(){if(!playing)return;const now=ac.currentTime-(ac.outputLatency||0);let v=null;while(vis.length>1&&vis[1].t<=now)vis.shift();v=vis[0];
   if(v&&v.t<=now){if(v.end){stop();pos=0;mark();cursor();follow(true);ui();return}
     if(v.o!==pos){pos=v.o;mark();follow();ui()}
-    const b=v.beat+Math.min(1,(now-v.t)/v.sec)*v.dur;lamp(Math.floor(v.beat)%v.n,v.n,v.c);if(song){const f=v.c?0:b/v.len;cursor(f);bar(f);chase()}}
+    const b=v.beat+Math.min(1,(now-v.t)/v.sec)*v.dur;lamp(Math.floor(v.beat)%v.n,v.n,v.c);if(song){const f=v.c?0:b/v.len;cursor(f);bar(f);chase(v.c?null:(v.len-b)*v.sec/v.dur*1000)}}
   raf=requestAnimationFrame(frame)}
 let lampKey='';function lamp(i,n,c){const k=i+'/'+n+(c||'');if(k===lampKey)return;lampKey=k;const el=$('beats');if(el.children.length!==n)el.innerHTML=Array.from({length:n},(_,j)=>`<i${j?'':' class="s"'}></i>`).join('');[...el.children].forEach((e,j)=>e.classList.toggle('on',c?j<=i:j===i))}
 // 아이폰은 무음 모드에서 웹 오디오를 끈다. 음악 재생으로 알려서 무음이어도 들리게 한다
@@ -236,7 +248,7 @@ async function play(noCount){if(song&&!song.bars.length){toast('먼저 마디를
   bus=ac.createGain();bus.gain.value=$('vol').value**2;bus.connect(ac.destination);vis=[];lastLine=null;if(pos>=seq().length)pos=0;
   if(A)await ready();if(playing||!ac)return;nx={sync:true,o:song?pos:0,k:0,t:ac.currentTime+(A?.35:.12),c:noCount!==true&&$('ci').getAttribute('aria-pressed')==='true'&&song?1:0};playing=true;sched();timer=setInterval(sched,25);raf=requestAnimationFrame(frame);follow();ui();
   try{lock=await navigator.wakeLock?.request('screen')}catch{}}
-function stop(){if(!playing)return;playing=false;clearInterval(timer);cancelAnimationFrame(raf);bus?.disconnect();nx=null;vis=[];hush();loud(false);lamp(-1,$('beats').children.length||4);lock?.release?.().catch(()=>{});lock=null;ui();if(song){mark();cursor()}}
+function stop(){if(!playing)return;playing=false;glide=null;lastGlide=-1;clearInterval(timer);cancelAnimationFrame(raf);bus?.disconnect();nx=null;vis=[];hush();loud(false);lamp(-1,$('beats').children.length||4);lock?.release?.().catch(()=>{});lock=null;ui();if(song){mark();cursor()}}
 const jump=(o,noCount)=>{const p=playing;if(p)stop();pos=Math.max(0,Math.min(o,seq().length-1));mark();cursor();follow(true);ui();if(p)play(noCount)};
 document.addEventListener('visibilitychange',()=>{if(playing)sched()});
 
