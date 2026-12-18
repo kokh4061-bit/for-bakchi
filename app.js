@@ -318,6 +318,8 @@ const can=()=>!!document.fullscreenEnabled,wide=v=>{if(v){if(editing)setEdit(fal
 const leave=async()=>{wide(false);if(document.fullscreenElement)try{await document.exitFullscreen()}catch{}};
 $('full').onclick=async()=>{if(document.fullscreenElement){leave();return}const up=innerHeight>innerWidth;wide(true);if(can())try{await document.documentElement.requestFullscreen();if(up)await screen.orientation?.lock?.('portrait')}catch{}};
 $('exit').onclick=leave;
+// 회전 뒤 iOS가 페이지 전체를 밀어 둔 채로 두는 경우가 있어서, 페이지는 늘 맨 위에 고정한다 (스크롤은 악보 영역만)
+{const typing=()=>document.activeElement?.matches?.('input,textarea,select,[contenteditable]');const pin=()=>{if((scrollX||scrollY)&&!typing())scrollTo(0,0)};addEventListener('scroll',pin,{passive:true});addEventListener('resize',()=>{pin();setTimeout(pin,350)});addEventListener('orientationchange',()=>{setTimeout(pin,100);setTimeout(pin,500)});visualViewport?.addEventListener('resize',()=>setTimeout(pin,100))}
 // 휴대폰 세로 화면에서는 전체화면을 쓰지 않는다: 그 화면이 되면 바로 원래대로
 {const ph=matchMedia('(max-width:600px) and (orientation:portrait)');ph.addEventListener('change',e=>{if(e.matches&&(document.body.classList.contains('fs')||document.fullscreenElement))leave()})}document.addEventListener('fullscreenchange',()=>{const f=!!document.fullscreenElement;if(!f)wide(false);$('full').classList.toggle('done',f);$('full').setAttribute('aria-label',f?'전체 화면 끝내기':'크게 보기')});
 $('add').onclick=()=>$('both').click();$('both').onchange=e=>{const L=[...e.target.files];e.target.value='';addFiles(L)};$('file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openFile(f)};
