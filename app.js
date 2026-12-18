@@ -40,7 +40,9 @@ async function list(){const a=(await tx('readonly',o=>o.getAll())||[]).sort((x,y
   if(q&&!ul.children.length&&a.length)ul.append(mk('li','gh','찾는 곡이 없어요.'))}
 
 // ---- PDF 열기 ----
-let bzT=0,bzF=0;const busy=m=>{const b=$('busy');clearTimeout(bzF);if(m){$('busyT').textContent=m;if(b.hidden&&!bzT)bzT=setTimeout(()=>{bzT=0;b.classList.remove('out');b.hidden=false},300);else if(!b.hidden)b.classList.remove('out')}else{clearTimeout(bzT);bzT=0;if(!b.hidden)bzF=setTimeout(()=>{b.classList.add('out');bzF=setTimeout(()=>{b.hidden=true;b.classList.remove('out')},250)},150)}};
+let bzT=0,bzF=0;const fitBusy=()=>{const b=$('busy'),r=document.getElementById('main').getBoundingClientRect();Object.assign(b.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})};new ResizeObserver(()=>{if(!$('busy').hidden)fitBusy()}).observe(document.getElementById('main'));addEventListener('resize',()=>{if(!$('busy').hidden)fitBusy()});
+const painted=()=>Promise.race([new Promise(r=>setTimeout(r,1500)),(async()=>{for(let k=0;k<3;k++)await new Promise(r=>requestAnimationFrame(r));await Promise.all(pages.filter(p=>p.vis&&p.task).map(p=>p.task.promise.catch(()=>{})));await new Promise(r=>requestAnimationFrame(r))})()]);
+const busy=m=>{const b=$('busy');clearTimeout(bzF);if(m){$('busyT').textContent=m;if(b.hidden&&!bzT)bzT=setTimeout(()=>{bzT=0;b.classList.remove('out');fitBusy();b.hidden=false},300);else if(!b.hidden)b.classList.remove('out')}else{clearTimeout(bzT);bzT=0;if(!b.hidden)bzF=setTimeout(()=>{b.classList.add('out');bzF=setTimeout(()=>{b.hidden=true;b.classList.remove('out')},250)},150)}};
 const load=bytes=>pdfjsLib.getDocument({data:bytes.slice(0),isEvalSupported:false,verbosity:0}).promise;
 async function parse(d){const P=[];for(let i=1;i<=d.numPages;i++){busy(`악보를 읽는 중 (${i}/${d.numPages}쪽)`);const p=await d.getPage(i);const tc=await p.getTextContent().catch(()=>null);P.push(E.page(E.shapes(await p.getOperatorList(),pdfjsLib.OPS,p.view),E.lines(tc,p.view)))}return E.merge(P)}
 function setForm(bars){for(const b of bars)delete b.sec;for(const x of E.form(bars)||[])bars[x.s].sec=x.name}
@@ -61,7 +63,7 @@ async function show(s,d){let found=0;stop();busy('악보를 여는 중');try{doc
   if(s.bytes&&(s.fv||0)<2){if(s.tempo===100)try{const q=await parse(doc),b=q.bars.find(b=>b.tempo);if(b){s.tempo=b.tempo;if(q.bars.length===s.bars.length)q.bars.forEach((z,i)=>{if(i&&z.tempo&&z!==b)s.bars[i].tempo=z.tempo});found=b.tempo}}catch(e){console.error(e)}s.fv=2}
   try{await useAudio(s.audio)}catch{if(!s.bytes){busy(null);return}delete s.audio}
   s.opened=Date.now();song=s;foot();rate=s.rate||1;document.body.classList.toggle('ao',!s.bytes);loop=null;pick=null;pos=0;undo=[];store.set('last',s.id);$('hero').hidden=true;$('pages').hidden=false;for(const i of HB)$(i).hidden=false;setEdit(false);$('title').textContent=s.title;showName(s.title);
-  await build();refresh();main.scrollTop=0;busy(null);save();if(found)toast(`악보에서 템포를 다시 읽었어요. ♩=${found}`,6000)}
+  await build();refresh();main.scrollTop=0;await painted();busy(null);save();if(found)toast(`악보에서 템포를 다시 읽었어요. ♩=${found}`,6000)}
 let nameT;function showName(t){const n=$('tName');if(!matchMedia('(max-height:500px) and (orientation:landscape)').matches){n.hidden=true;return}n.textContent=t;n.hidden=false;n.classList.remove('off');clearTimeout(nameT);nameT=setTimeout(()=>n.classList.add('off'),2000)}
 function home(){$('tName').hidden=true;stop();dropAudio();song=null;document.body.classList.remove('ao');doc=null;loop=null;pos=0;store.set('last',null);$('hero').hidden=false;$('pages').hidden=true;$('pages').textContent='';pages=[];for(const i of HB)$(i).hidden=true;setEdit(false);$('title').textContent='박치테라피';$('toast').hidden=true;organize=false;$('find').value='';foot();list();ui()}
 
@@ -195,7 +197,7 @@ async function feats(){if(!A.F){busy('음원을 분석하는 중');await breathe
 // 음원만: 템포와 첫 박으로 마디를 깔고 송폼을 나눈다
 function barsFor(old){const F=A.F,n=+$('abar').value,d=n*60/A.m.bpm,k=Math.max(1,Math.ceil((F.last-A.m.off)/d-.15)),a=Array.from({length:k},(_,i)=>{const b={ch:[]},t=old?.[i]?.time;if(t)b.time=t;return b});if(n!==4)a[0].time=[n,4];else if(a[0].time?.join()==='3,4')delete a[0].time;song.tempo=A.m.bpm;song.custom=null;lay(a);song.bars=a}
 function formAudio(){const c=E.carry(song.bars,song.tempo),ts=[A.m.off];song.bars.forEach((b,i)=>ts.push(ts[i]+c[i].time[0]*240/c[i].time[1]/c[i].tempo));for(const b of song.bars)delete b.sec;for(const x of Align.sections(A.F,ts))if(song.bars[x.s])song.bars[x.s].sec=String.fromCharCode(65+x.g%26)}
-async function relay(old){stop();await feats();busy('마디와 송폼을 나누는 중');await breathe();barsFor(old);formAudio();loop=null;pos=0;undo=[];await build();refresh();busy(null);save()}
+async function relay(old){stop();await feats();busy('마디와 송폼을 나누는 중');await breathe();barsFor(old);formAudio();loop=null;pos=0;undo=[];await build();refresh();await painted();busy(null);save()}
 function hear(){const T=Align.tempo(A.F),w=[];A.m.bpm=T.bpm;A.m.off=T.off;if(T.strength<3)w.push('박을 뚜렷하게 찾지 못했어요. 템포를 직접 적어 주세요');if(T.drift>.04)w.push('연주 템포가 조금씩 흔들려서 중간에 어긋날 수 있어요');A.m.note=w.join('. ')}
 async function openSong(f){stop();busy('음원을 여는 중');const was=song;try{const m={name:f.name,bytes:await f.arrayBuffer(),off:0,bpm:100,semi:0};await useAudio(m);await feats();busy('템포와 첫 박을 찾는 중');await breathe();hear();$('abar').value='4';
     const s={id:ao()?was.id:crypto.randomUUID?.()||String(Date.now()),title:f.name.replace(/\.[^.]+$/,''),bytes:null,audio:m,opened:Date.now(),bars:[],tempo:m.bpm,custom:null,rate:1,fv:2};song=s;barsFor();formAudio();await show(s);panel(true);
