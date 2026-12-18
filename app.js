@@ -320,6 +320,17 @@ $('full').onclick=async()=>{if(document.fullscreenElement){leave();return}const 
 $('exit').onclick=leave;
 // 회전 뒤 iOS가 페이지 전체를 밀어 둔 채로 두는 경우가 있어서, 페이지는 늘 맨 위에 고정한다 (스크롤은 악보 영역만)
 {const typing=()=>document.activeElement?.matches?.('input,textarea,select,[contenteditable]');const pin=()=>{if((scrollX||scrollY)&&!typing())scrollTo(0,0)};addEventListener('scroll',pin,{passive:true});addEventListener('resize',()=>{pin();setTimeout(pin,350)});addEventListener('orientationchange',()=>{setTimeout(pin,100);setTimeout(pin,500)});visualViewport?.addEventListener('resize',()=>setTimeout(pin,100))}
+// 연습 화면 왼쪽 가장자리에서 오른쪽으로 쓸면 곡 목록으로 (아이폰의 뒤로 가기처럼)
+{const B=document.body;let on=false,eng=false,sx=0,sy=0,lx=0,lt=0,vx=0;
+const ok=()=>!!song&&!B.classList.contains('hm')&&!editing&&!document.querySelector('dialog[open]');
+document.addEventListener('touchstart',e=>{if(e.touches.length!==1||!ok())return;const t=e.touches[0];if(t.clientX>24+insets()[0])return;on=true;eng=false;sx=lx=t.clientX;sy=t.clientY;lt=e.timeStamp;vx=0},{passive:true});
+document.addEventListener('touchmove',e=>{if(!on)return;const t=e.touches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+  if(!eng){if(Math.abs(dy)>12&&Math.abs(dy)>dx){on=false;return}if(dx<10)return;eng=true;B.style.transition='none';B.classList.add('swiping')}
+  e.preventDefault();B.style.transform=`translateX(${Math.max(0,dx)}px)`;const dt=e.timeStamp-lt;if(dt>0)vx=(t.clientX-lx)/dt;lx=t.clientX;lt=e.timeStamp},{passive:false});
+const end=()=>{if(!on)return;on=false;if(!eng)return;eng=false;const d=lx-sx,go=d>innerWidth/3||(vx>.5&&d>40),rm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const done=()=>{if(go)home();requestAnimationFrame(()=>{B.style.transition='';B.style.transform='';B.classList.remove('swiping')})};
+  if(rm){done();return}B.style.transition='transform .2s ease-out';B.style.transform=go?`translateX(${innerWidth}px)`:'translateX(0)';setTimeout(done,200)};
+document.addEventListener('touchend',end);document.addEventListener('touchcancel',end)}
 // 휴대폰 세로 화면에서는 전체화면을 쓰지 않는다: 그 화면이 되면 바로 원래대로
 {const ph=matchMedia('(max-width:600px) and (orientation:portrait)');ph.addEventListener('change',e=>{if(e.matches&&(document.body.classList.contains('fs')||document.fullscreenElement))leave()})}document.addEventListener('fullscreenchange',()=>{const f=!!document.fullscreenElement;if(!f)wide(false);$('full').classList.toggle('done',f);$('full').setAttribute('aria-label',f?'전체 화면 끝내기':'크게 보기')});
 $('add').onclick=()=>$('both').click();$('both').onchange=e=>{const L=[...e.target.files];e.target.value='';addFiles(L)};$('file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openFile(f)};
