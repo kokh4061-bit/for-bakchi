@@ -76,7 +76,9 @@ async function build(){seen.disconnect();$('pages').textContent='';pages=[];cons
 // 노치 여백: 악보 영역은 화면 끝까지 쓰되, 확대하지 않았을 때 악보는 여백 안쪽에 놓는다
 const insets=()=>{let d=$('insProbe');if(!d){d=document.createElement('div');d.id='insProbe';d.style.cssText='position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)';document.body.append(d)}const c=getComputedStyle(d);return[parseFloat(c.paddingLeft)||0,parseFloat(c.paddingRight)||0]};
 function size(){const[il,ir]=insets(),cw=main.clientWidth-il-ir,w=Math.round(Math.max(280,Math.min(cw-(cw>1000?16:0),1400)*zoom));$('pages').style.width=(w+il+ir)+'px';for(const p of pages){p.el.style.width=w+'px';p.el.style.height=w*p.H/p.W+'px';if(p.vis)draw(p)}cursor()}
-async function draw(p){const w=p.el.clientWidth*Math.min(2,devicePixelRatio||1);if(!w||p.w===w)return;p.w=w;if(!p.p){wave(p,w);return}p.task?.cancel();const c=document.createElement('canvas'),v=p.p.getViewport({scale:w/p.W,rotation:0});c.width=v.width;c.height=v.height;p.task=p.p.render({canvasContext:c.getContext('2d'),viewport:v});
+// 크게 확대해도 아이폰 그림 크기 한도(약 1,670만 화소)를 넘지 않게 해상도를 맞춘다
+const ZMAX=4,PXMAX=12e6;
+async function draw(p){const w=Math.round(Math.min(p.el.clientWidth*Math.min(2,devicePixelRatio||1),Math.sqrt(PXMAX*p.W/p.H)));if(!w||p.w===w)return;p.w=w;if(!p.p){wave(p,w);return}p.task?.cancel();const c=document.createElement('canvas'),v=p.p.getViewport({scale:w/p.W,rotation:0});c.width=v.width;c.height=v.height;p.task=p.p.render({canvasContext:c.getContext('2d'),viewport:v});
   try{await p.task.promise;if(p.w!==w)return;c.replaceWith;p.cv.replaceWith(c);p.cv=c}catch{if(p.w===w)p.w=0}}
 // 파형은 지금 구간만 진하게
 let hot=null;
@@ -336,9 +338,9 @@ document.addEventListener('touchend',end);document.addEventListener('touchcancel
 for(const ev of['gesturestart','gesturechange','gestureend'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
 const live=()=>!!song&&!editing&&!P().hidden;
 main.addEventListener('touchstart',e=>{if(e.touches.length!==2||!live())return;const r=P().getBoundingClientRect(),[cx,cy]=mid(e.touches);pin={d0:dist(e.touches),z0:zoom,cx,cy,ax:(cx-r.left)/r.width,ay:(cy-r.top)/r.height,k:1};P().style.transformOrigin=`${cx-r.left}px ${cy-r.top}px`;P().style.willChange='transform'},{passive:true});
-main.addEventListener('touchmove',e=>{if(!pin)return;if(e.touches.length<2)return;e.preventDefault();const z=Math.max(.5,Math.min(2,pin.z0*dist(e.touches)/pin.d0));pin.k=z/pin.z0;P().style.transform=`scale(${pin.k})`},{passive:false});
+main.addEventListener('touchmove',e=>{if(!pin)return;if(e.touches.length<2)return;e.preventDefault();const z=Math.max(.5,Math.min(ZMAX,pin.z0*dist(e.touches)/pin.d0));pin.k=z/pin.z0;P().style.transform=`scale(${pin.k})`},{passive:false});
 const done=()=>{if(!pin)return;const p=pin;pin=null;const el=P();el.style.transform='';el.style.transformOrigin='';el.style.willChange='';
-  const z=Math.round(Math.max(.5,Math.min(2,p.z0*p.k))*20)/20;if(z===zoom)return;zoom=z;store.set('zoom',zoom);size();
+  const z=Math.round(Math.max(.5,Math.min(ZMAX,p.z0*p.k))*20)/20;if(z===zoom)return;zoom=z;store.set('zoom',zoom);size();
   const r=el.getBoundingClientRect();main.scrollLeft+=r.left+p.ax*r.width-p.cx;main.scrollTop+=r.top+p.ay*r.height-p.cy};
 main.addEventListener('touchend',e=>{if(e.touches.length<2)done()});main.addEventListener('touchcancel',done)}
 // 휴대폰 세로 화면에서는 전체화면을 쓰지 않는다: 그 화면이 되면 바로 원래대로
@@ -357,7 +359,7 @@ $('vol').value=store.get('vol',.7);$('vol').oninput=e=>{store.set('vol',+e.targe
 $('tone').value=tone;$('tone').onchange=async e=>{tone=e.target.value;store.set('tone',tone);if(playing)return;sound();try{await ac.resume()}catch{}if(ac.state!=='running')return;const g=ac.createGain();g.gain.value=$('vol').value**2;g.connect(ac.destination);const t=ac.currentTime+.05;click(t,2,g);click(t+.32,1,g);click(t+.64,1,g)};
 const subs=document.querySelectorAll('[data-sub]'),setSub=v=>{clickSub=[1,2,4].includes(+v)?+v:1;subs.forEach(b=>b.setAttribute('aria-pressed',+b.dataset.sub===clickSub))};setSub(store.get('sub',1));subs.forEach(b=>b.onclick=()=>{if(+b.dataset.sub===clickSub)return;setSub(b.dataset.sub);store.set('sub',clickSub);if(playing)jump(pos,true)});
 
-const zm=d=>{zoom=Math.max(.5,Math.min(2,+(zoom+d).toFixed(2)));store.set('zoom',zoom);size();follow(true)};$('zi').onclick=()=>zm(.1);$('zo').onclick=()=>zm(-.1);
+const zm=d=>{zoom=Math.max(.5,Math.min(ZMAX,+(zoom+d).toFixed(2)));store.set('zoom',zoom);size();follow(true)};$('zi').onclick=()=>zm(.1);$('zo').onclick=()=>zm(-.1);
 addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea,dialog'))return;const k=e.key;if(k==='Escape'&&document.body.classList.contains('fs')){leave();return}if(k===' '&&!song)return;if(k===' '){if(e.target.closest('button'))e.target.blur();e.preventDefault();playing?stop():play()}else if(song&&!editing&&['ArrowRight','PageDown','ArrowLeft','PageUp'].includes(k)){e.preventDefault();jump(pos+(k==='ArrowRight'||k==='PageDown'?1:-1))}else if(song&&k==='Home')jump(0)});
 
 // ---- 첫 화면 그림: 지판 ----
