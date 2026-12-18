@@ -58,7 +58,20 @@ async function openFile(f){const host=ao()?song:null;stop();busy('악보를 읽�
     else if(!first)toast(`${bars.length}마디. 악보에서 템포를 찾지 못해 100으로 두었어요.`,12000,['템포 적기',()=>{$('info').click();$('iB').focus();$('iB').select()}]);
     else toast(`${bars.length}마디, ♩=${s.tempo}${warn.length?' · 마디 번호가 안 맞는 줄이 있어요. 곡 정보를 확인해 주세요':''}`,warn.length?7000:3500);
   }catch(e){console.error(e);toast(e?.name==='PasswordException'?'암호가 걸린 PDF는 열 수 없어요.':'이 파일을 읽지 못했어요. PDF 파일인지 확인해 주세요.',6000)}busy(null)}
-async function show(s,d){let found=0;if(!history.state?.song)history.pushState({song:1},'');stop();busy('악보를 여는 중');try{doc=s.bytes?d||await load(new Uint8Array(s.bytes)):null}catch{busy(null);toast('저장된 파일을 열지 못했어요.');return}
+// 안드로이드 설치 앱: 크롬·삼성 인터넷이 상태 표시줄 색을 바꿔 주지 않아서, 연습 화면에서는 상태 표시줄을 숨긴다
+const AFS=/Android/i.test(navigator.userAgent)&&matchMedia('(display-mode: standalone)').matches&&!!document.fullscreenEnabled;
+let afsPick=0;
+const afsOn=f=>{if(!AFS||!(song||f)||document.fullscreenElement||document.querySelector('dialog[open]'))return;document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})};
+const afsOff=()=>{if(AFS&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
+if(AFS){
+  // 파일 고르는 창을 열면 전체 화면이 풀릴 수 있어서, 그때는 뒤로 가기로 보지 않는다
+  document.addEventListener('click',e=>{if(e.target.closest?.('input[type=file],label'))afsPick=Date.now()+600000},true);
+  addEventListener('focus',()=>{if(afsPick)afsPick=Date.now()+1500});
+  // 뒤로 가기를 누르면 크롬은 전체 화면만 풀고 popstate를 주지 않는다 → 그때 목록으로 돌아간다
+  document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement||!song)return;const wasFs=document.body.classList.contains('fs');setTimeout(()=>{if(!song||document.fullscreenElement||document.visibilityState!=='visible'||Date.now()<afsPick)return;if(!wasFs)home()},350)});
+  // 다른 앱에 다녀오면 상태 표시줄이 돌아오므로, 악보를 누를 때 다시 숨긴다
+}
+async function show(s,d){let found=0;afsOn(1);if(!history.state?.song)history.pushState({song:1},'');stop();busy('악보를 여는 중');try{doc=s.bytes?d||await load(new Uint8Array(s.bytes)):null}catch{busy(null);toast('저장된 파일을 열지 못했어요.');return}
   if(!s.fv){try{const q=await parse(doc);if(q.bars.length===s.bars.length)s.bars.forEach((b,i)=>{const z=q.bars[i];for(const k of['ch','mel','db'])if(z[k])b[k]=z[k]});setForm(s.bars)}catch(e){console.error(e)}}
   // 예전에 템포를 못 찾아 100으로 둔 곡은 한 번 다시 읽는다
   if(s.bytes&&(s.fv||0)<2){if(s.tempo===100)try{const q=await parse(doc),b=q.bars.find(b=>b.tempo);if(b){s.tempo=b.tempo;if(q.bars.length===s.bars.length)q.bars.forEach((z,i)=>{if(i&&z.tempo&&z!==b)s.bars[i].tempo=z.tempo});found=b.tempo}}catch(e){console.error(e)}s.fv=2}
@@ -67,7 +80,7 @@ async function show(s,d){let found=0;if(!history.state?.song)history.pushState({
   await build();refresh();main.scrollTop=0;await painted();busy(null);save();if(found)toast(`악보에서 템포를 다시 읽었어요. ♩=${found}`,6000)}
 let nameT;function showName(t){const n=$('tName');if(!matchMedia('(max-height:500px) and (orientation:landscape)').matches){n.hidden=true;return}n.textContent=t;n.hidden=false;n.classList.remove('off');clearTimeout(nameT);nameT=setTimeout(()=>n.classList.add('off'),2000)}
 let skipPop=false;
-function home(){if(history.state?.song){skipPop=true;history.back()}$('tName').hidden=true;stop();dropAudio();song=null;document.body.classList.remove('ao');doc=null;loop=null;pos=0;store.set('last',null);$('hero').hidden=false;$('pages').hidden=true;$('pages').textContent='';pages=[];for(const i of HB)$(i).hidden=true;setEdit(false);$('title').textContent='박치테라피';$('toast').hidden=true;organize=false;$('find').value='';foot();list();ui()}
+function home(){afsOff();if(history.state?.song){skipPop=true;history.back()}$('tName').hidden=true;stop();dropAudio();song=null;document.body.classList.remove('ao');doc=null;loop=null;pos=0;store.set('last',null);$('hero').hidden=false;$('pages').hidden=true;$('pages').textContent='';pages=[];for(const i of HB)$(i).hidden=true;setEdit(false);$('title').textContent='박치테라피';$('toast').hidden=true;organize=false;$('find').value='';foot();list();ui()}
 
 // ---- 쪽 그리기: 보이는 쪽만 ----
 const seen=new IntersectionObserver(es=>es.forEach(e=>{const p=pages[e.target.dataset.i];if(p){p.vis=e.isIntersecting;p.vis?draw(p):p.cv&&(p.cv.width=p.cv.height=0,p.w=0)}}),{root:main,rootMargin:'60% 0px'});
@@ -317,9 +330,9 @@ $('more').onclick=()=>{const v=document.querySelector('footer').classList.toggle
 // 상태 표시줄 색: iOS 홈 화면 앱은 theme-color 값만 바꾸면 다시 읽지 않아서, 태그를 통째로 갈아 끼운다
 let tcSaved=null;const themeFs=on=>{const h=document.head;if(on){if(tcSaved)return;tcSaved=[...h.querySelectorAll('meta[name=theme-color]')];tcSaved.forEach(m=>m.remove());const m=document.createElement('meta');m.name='theme-color';m.content='#ffffff';m.id='tcFs';h.append(m)}else{if(!tcSaved)return;document.getElementById('tcFs')?.remove();tcSaved.forEach(m=>h.append(m));tcSaved=null;dispatchEvent(new Event('tcsync'))}};
 // 크게 보기: 메뉴와 템포 줄을 접는다. 브라우저가 허락하면 진짜 전체 화면도 함께 쓴다
-const can=()=>!!document.fullscreenEnabled,wide=v=>{if(v){if(editing)setEdit(false);panel(false)}const on=document.body.classList.toggle('fs',v&&!!song);themeFs(on)};
-const leave=async()=>{wide(false);if(document.fullscreenElement)try{await document.exitFullscreen()}catch{}};
-$('full').onclick=async()=>{if(document.fullscreenElement){leave();return}const up=innerHeight>innerWidth;wide(true);if(can())try{await document.documentElement.requestFullscreen();if(up)await screen.orientation?.lock?.('portrait')}catch{}};
+const can=()=>!!document.fullscreenEnabled,wide=v=>{if(v){if(editing)setEdit(false);panel(false)}const on=document.body.classList.toggle('fs',v&&!!song);themeFs(on);$('full').classList.toggle('done',on);$('full').setAttribute('aria-label',on?'전체 화면 끝내기':'크게 보기')};
+const leave=async()=>{wide(false);if(document.fullscreenElement&&!(AFS&&song))try{await document.exitFullscreen()}catch{}};
+$('full').onclick=async()=>{if(document.body.classList.contains('fs')){leave();return}const up=innerHeight>innerWidth;wide(true);if(can()&&!document.fullscreenElement)try{await document.documentElement.requestFullscreen();if(up)await screen.orientation?.lock?.('portrait')}catch{}};
 $('exit').onclick=leave;
 // 회전 뒤 iOS가 페이지 전체를 밀어 둔 채로 두는 경우가 있어서, 페이지는 늘 맨 위에 고정한다 (스크롤은 악보 영역만)
 {const typing=()=>document.activeElement?.matches?.('input,textarea,select,[contenteditable]');const pin=()=>{if((scrollX||scrollY)&&!typing())scrollTo(0,0)};addEventListener('scroll',pin,{passive:true});addEventListener('resize',()=>{pin();setTimeout(pin,350)});addEventListener('orientationchange',()=>{setTimeout(pin,100);setTimeout(pin,500)});visualViewport?.addEventListener('resize',()=>setTimeout(pin,100))}
@@ -345,11 +358,11 @@ const done=()=>{if(!pin)return;const p=pin;pin=null;const el=P();el.style.transf
   const r=el.getBoundingClientRect();main.scrollLeft+=r.left+p.ax*r.width-p.cx;main.scrollTop+=r.top+p.ay*r.height-p.cy};
 main.addEventListener('touchend',e=>{if(e.touches.length<2)done()});main.addEventListener('touchcancel',done)}
 // 안드로이드 뒤로 가기: 창 → 전체화면 → 곡 목록 순서로 닫고, 앱은 끄지 않는다
-addEventListener('popstate',()=>{if(skipPop){skipPop=false;return}const d=document.querySelector('dialog[open]');if(d&&song){d.close();history.pushState({song:1},'');return}if(song&&(document.body.classList.contains('fs')||document.fullscreenElement)){leave();history.pushState({song:1},'');return}if(song)home()});
+addEventListener('popstate',()=>{if(skipPop){skipPop=false;return}const d=document.querySelector('dialog[open]');if(d&&song){d.close();history.pushState({song:1},'');return}if(song&&document.body.classList.contains('fs')){leave();history.pushState({song:1},'');return}if(song)home()});
 // 안드로이드 상태 표시줄 색: 라이트/다크 두 줄 대신 지금 모드의 색 한 줄로 (iOS는 그대로)
 if(/Android/i.test(navigator.userAgent)){const dk=matchMedia('(prefers-color-scheme: dark)'),sync=()=>{if(tcSaved)return;const h=document.head;h.querySelectorAll('meta[name=theme-color]').forEach(m=>m.remove());const m=document.createElement('meta');m.name='theme-color';m.content=dk.matches?'#0f1a2b':'#eaf4f0';h.append(m)};sync();dk.addEventListener('change',sync);addEventListener('tcsync',sync);addEventListener('fullscreenchange',()=>setTimeout(sync,0))}
 // 휴대폰 세로 화면에서는 전체화면을 쓰지 않는다: 그 화면이 되면 바로 원래대로
-{const ph=matchMedia('(max-width:600px) and (orientation:portrait)');ph.addEventListener('change',e=>{if(e.matches&&(document.body.classList.contains('fs')||document.fullscreenElement))leave()})}document.addEventListener('fullscreenchange',()=>{const f=!!document.fullscreenElement;if(!f)wide(false);$('full').classList.toggle('done',f);$('full').setAttribute('aria-label',f?'전체 화면 끝내기':'크게 보기')});
+{const ph=matchMedia('(max-width:600px) and (orientation:portrait)');ph.addEventListener('change',e=>{if(e.matches&&(document.body.classList.contains('fs')||document.fullscreenElement))leave()})}document.addEventListener('fullscreenchange',()=>{const f=!!document.fullscreenElement;if(!f)wide(false);});
 $('add').onclick=()=>$('both').click();$('both').onchange=e=>{const L=[...e.target.files];e.target.value='';addFiles(L)};$('file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openFile(f)};
 main.addEventListener('dragover',e=>e.preventDefault());main.addEventListener('drop',e=>{e.preventDefault();addFiles([...e.dataTransfer.files])});
 $('home').onclick=()=>setTimeout(home,140);{let pb=null,pt=0;const off=()=>{if(!pb)return;const b=pb;pb=null;setTimeout(()=>b.classList.remove('pr'),Math.max(0,120-(Date.now()-pt)))};document.addEventListener('pointerdown',e=>{const b=e.target.closest('header button,.fab');if(!b)return;pb=b;pt=Date.now();b.classList.add('pr')},true);document.addEventListener('pointerup',off,true);document.addEventListener('pointercancel',off,true)}$('play').onclick=()=>playing?stop():play(false);$('rew').onclick=()=>jump(0);$('edit').onclick=()=>setEdit(!editing);
@@ -372,5 +385,5 @@ addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea,dialog
 for(const[x,y]of[[106,300],[476,300]])h+=`<circle cx="${x}" cy="${y}" r="27" fill="#d8d0c0"/><path d="M${x-27} ${y}a27 27 0 0 0 54 0a30 24 0 0 1-54 0" fill="#a99f8c"/>`;
 [[90,7],[230,10],[370,14],[510,19]].forEach(([y,w])=>{h+=`<rect y="${y+w+7}" width="600" height="${w}" fill="#0c1830"/><rect y="${y}" width="600" height="${w}" fill="#9b978f"/><rect y="${y}" width="600" height="${w*.35}" fill="#f1eee8"/>`});
 [[106,90,7,'C'],[476,230,10,'A'],[476,370,14,'E']].forEach(([x,y,w,t])=>{h+=`<circle cx="${x}" cy="${y+w/2}" r="36" fill="#d9482f"/><text x="${x}" y="${y+w/2+13}" text-anchor="middle" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="600" font-size="38" fill="#fff">${t}</text>`});$('neck').innerHTML=h}
-foot();ui();list();const last=store.get('last',null);if(last)tx('readonly',o=>o.get(last)).then(s=>{if(s&&!song)show(s)});
+if(AFS)document.addEventListener('pointerup',e=>{if(song&&!e.target.closest?.('#home,input,label,dialog'))afsOn()});foot();ui();list();const last=store.get('last',null);if(last)tx('readonly',o=>o.get(last)).then(s=>{if(s&&!song)show(s)});
 }
