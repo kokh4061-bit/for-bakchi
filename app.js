@@ -331,6 +331,16 @@ const end=()=>{if(!on)return;on=false;if(!eng)return;eng=false;const d=lx-sx,go=
   const done=()=>{if(go)home();requestAnimationFrame(()=>{B.style.transition='';B.style.transform='';B.classList.remove('swiping')})};
   if(rm){done();return}B.style.transition='transform .2s ease-out';B.style.transform=go?`translateX(${innerWidth}px)`:'translateX(0)';setTimeout(done,200)};
 document.addEventListener('touchend',end);document.addEventListener('touchcancel',end)}
+// 두 손가락: 화면 전체 확대(브라우저)는 막고, 악보만 확대·축소한다. 손가락 사이 지점은 제자리에 둔다
+{const P=()=>$('pages');let pin=null;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),mid=t=>[(t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2];
+for(const ev of['gesturestart','gesturechange','gestureend'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+const live=()=>!!song&&!editing&&!P().hidden;
+main.addEventListener('touchstart',e=>{if(e.touches.length!==2||!live())return;const r=P().getBoundingClientRect(),[cx,cy]=mid(e.touches);pin={d0:dist(e.touches),z0:zoom,cx,cy,ax:(cx-r.left)/r.width,ay:(cy-r.top)/r.height,k:1};P().style.transformOrigin=`${cx-r.left}px ${cy-r.top}px`;P().style.willChange='transform'},{passive:true});
+main.addEventListener('touchmove',e=>{if(!pin)return;if(e.touches.length<2)return;e.preventDefault();const z=Math.max(.5,Math.min(2,pin.z0*dist(e.touches)/pin.d0));pin.k=z/pin.z0;P().style.transform=`scale(${pin.k})`},{passive:false});
+const done=()=>{if(!pin)return;const p=pin;pin=null;const el=P();el.style.transform='';el.style.transformOrigin='';el.style.willChange='';
+  const z=Math.round(Math.max(.5,Math.min(2,p.z0*p.k))*20)/20;if(z===zoom)return;zoom=z;store.set('zoom',zoom);size();
+  const r=el.getBoundingClientRect();main.scrollLeft+=r.left+p.ax*r.width-p.cx;main.scrollTop+=r.top+p.ay*r.height-p.cy};
+main.addEventListener('touchend',e=>{if(e.touches.length<2)done()});main.addEventListener('touchcancel',done)}
 // 휴대폰 세로 화면에서는 전체화면을 쓰지 않는다: 그 화면이 되면 바로 원래대로
 {const ph=matchMedia('(max-width:600px) and (orientation:portrait)');ph.addEventListener('change',e=>{if(e.matches&&(document.body.classList.contains('fs')||document.fullscreenElement))leave()})}document.addEventListener('fullscreenchange',()=>{const f=!!document.fullscreenElement;if(!f)wide(false);$('full').classList.toggle('done',f);$('full').setAttribute('aria-label',f?'전체 화면 끝내기':'크게 보기')});
 $('add').onclick=()=>$('both').click();$('both').onchange=e=>{const L=[...e.target.files];e.target.value='';addFiles(L)};$('file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openFile(f)};
