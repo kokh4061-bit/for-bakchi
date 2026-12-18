@@ -151,8 +151,8 @@ function paint(){for(const p of pages)p.sv.textContent='';
     if(editing){const g=[];if(b.time)g.push(b.time.join('/'));if(b.tempo)g.push('♩='+b.tempo);if(b.sr)g.push('반복 시작');if(b.er)g.push('반복 끝'+(b.times?' ×'+b.times:''));if(b.end)g.push(b.end+'번 엔딩');if(b.sec)g.push('['+b.sec+']');if(b.rest>1)g.push(b.rest+'마디 쉼');if(g.length)r.classList.add('fix');mk('text',{class:'tag',x:b.x0+3,y:b.y0-3},sv,[N[i],...g].join(' · '))}
     if(b.sec&&!editing){mk('text',{class:'sec',x:b.x0,y:b.y0-(ao()?12:i?23:39)},sv,b.sec)}});mark()}
 function mark(){document.querySelectorAll('.pg .now').forEach(e=>e.classList.remove('now'));const i=seq()[pos];if(song&&i!=null)document.querySelector(`.pg [data-b="${i}"]`)?.classList.add('now')}
-function cursor(f=0){const c=$('cur');if(!c)return;const b=song?.bars[seq()[pos]];if(!b||editing||!pages[b.pg]){c.hidden=true;return}const p=pages[b.pg],k=p.el.clientWidth/p.W;c.hidden=false;c.style.left=p.el.offsetLeft+(b.cx+(b.x1-b.cx)*Math.min(1,f))*k+'px';c.style.top=p.el.offsetTop+(b.y0-10)*k+'px';c.style.height=(b.y1-b.y0+22)*k+'px'}
-let lastLine=null;const calm=matchMedia('(prefers-reduced-motion:reduce)');
+function cursor(f=0){const c=$('cur');if(!c)return;const b=song?.bars[seq()[pos]];if(!b||editing||!pages[b.pg]){c.hidden=true;return}const p=pages[b.pg],k=p.el.clientWidth/p.W,nb=song.bars[seq()[pos+1]],end=nb&&nb.pg===b.pg&&nb.line===b.line&&nb.cx>b.cx&&Math.abs(nb.x0-b.x1)<12?nb.cx:b.x1;c.hidden=false;curX=p.el.offsetLeft+(b.cx+(end-b.cx)*Math.min(1,f))*k;c.style.left='0px';c.style.transform=`translate3d(${curX.toFixed(2)}px,0,0)`;c.style.top=p.el.offsetTop+(b.y0-10)*k+'px';c.style.height=(b.y1-b.y0+22)*k+'px'}
+let lastLine=null,curX=0;const calm=matchMedia('(prefers-reduced-motion:reduce)');
 function follow(force){const b=song?.bars[seq()[pos]];if(!b||editing)return;const p=pages[b.pg];if(!p)return;
   const key=b.pg+':'+b.line,nl=key!==lastLine;lastLine=key;if(nl&&!glide)lastGlide=-1;
   const k=p.el.clientWidth/p.W,T=q=>pages[q.pg].el.offsetTop+(q.y0-32)*k,B=q=>pages[q.pg].el.offsetTop+(q.y1+14)*k,top=main.scrollTop,H=main.clientHeight,W=main.clientWidth,L=main.scrollLeft,il=insets()[0];
@@ -172,6 +172,7 @@ function follow(force){const b=song?.bars[seq()[pos]];if(!b||editing)return;cons
   if(playing&&!force&&glide)return;
   if(playing&&!force){if(y!==null){tgtY=Math.max(0,Math.min(main.scrollHeight-H,y));cY=top}cX=L;return}
   main.scrollTo({top:y===null?top:Math.max(0,y),left:x===null?L:Math.max(0,x),behavior:calm.matches||force||(x!==null&&(x<L-4||x-L>W*.8))?'auto':'smooth'})}
+// 커서는 마디 끝에서 다음 마디 첫 박 자리까지 이어서 움직여, 마디가 바뀔 때 툭 튀지 않는다
 // 재생 중 화면 이동: 마디마다 툭툭 넘기지 않고, 커서를 화면 왼쪽 35% 지점에 두고 계속 부드럽게 따라간다(앞쪽 65%가 미리 보임).
 // 줄이 바뀌어 크게 움직일 때도 순간이동 대신 짧게 미끄러지듯 이동한다.
 let fx=null,tgtX=null,tgtY=null,cX=0,cY=0,chT=0;
@@ -188,7 +189,7 @@ function chase(rem){if(!playing)return;const now=performance.now(),dt=now-chT>20
   if(rem!=null&&rem<=GL_LEAD&&!calm.matches){const b=song.bars[seq()[pos]],nb=song.bars[seq()[pos+1]];
     if(b&&nb&&(nb.pg!==b.pg||nb.line!==b.line)&&lastGlide!==pos){const t=nextSpot(nb,W,H);
       if(t&&(Math.abs(t.x-main.scrollLeft)>4||Math.abs(t.y-main.scrollTop)>4)){glide={from:pos,t0:now,ms:GL_MS,x0:main.scrollLeft,y0:main.scrollTop,x1:t.x,y1:t.y};lastGlide=pos;return}}}
-  if(wide&&c&&!c.hidden)tgtX=Math.max(0,Math.min(main.scrollWidth-W,c.offsetLeft-W*.35-insets()[0]/2));else if(!wide)tgtX=null;
+  if(wide&&c&&!c.hidden)tgtX=Math.max(0,Math.min(main.scrollWidth-W,curX-W*.35-insets()[0]/2));else if(!wide)tgtX=null;
   if(tgtX===null&&tgtY===null)return;
   const L=main.scrollLeft,T=main.scrollTop;if(Math.abs(cX-L)>3)cX=L;if(Math.abs(cY-T)>3)cY=T;
   const ease=(cur,t,ms)=>{if(calm.matches)return t;const d=t-cur;return Math.abs(d)<.5?t:cur+d*(1-Math.exp(-dt/ms))};
