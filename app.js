@@ -140,7 +140,21 @@ function follow(force){const b=song?.bars[seq()[pos]];if(!b||editing)return;cons
 let ac=null,bus=null,timer=0,raf=0,playing=false,nx=null,vis=[],lock=null;
 const soloBar=()=>({time:[4,4],tempo:solo});
 const inf=o=>{if(!song)return soloBar();const i=seq()[o];return{...C[i],tempo:C[i].tempo*ratio(),rest:song.bars[i].rest||1}};
-function click(t,lv){const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=[900,1250,1900][lv];g.gain.setValueAtTime([.22,.5,.9][lv],t);g.gain.exponentialRampToValueAtTime(.001,t+(lv===2?.07:.045));o.connect(g).connect(bus);o.start(t);o.stop(t+.08)}
+// 클릭 소리: 박마다 오실레이터를 만드는 대신, 소리 종류별로 짧은 소리를 미리 만들어 두고 정확한 시각에 튼다.
+// 세기는 예전 '삑' 소리와 같은 크기로 맞춘다(lv 0: 잘게 나눈 박, 1: 박, 2: 첫 박).
+let tone=store.get('tone','wood'),cbuf=null;
+function mkClicks(){if(cbuf&&cbuf.ac===ac&&cbuf.tone===tone)return cbuf.b;const sr=ac.sampleRate,N=Math.round(.12*sr),W=Math.round(.03*sr),P=Math.PI*2,k44=sr/44100;
+  const gen=(kind,lv)=>{const a=new Float32Array(N);let seed=7+lv,prev=0;const rnd=()=>{seed=seed*16807%2147483647;return seed/1073741823.5-1};
+    for(let i=0;i<N;i++){const t=i/sr;let y=0;
+      if(kind==='beep'){const f=[900,1250,1900][lv],g=[.22,.5,.9][lv],d=lv===2?.07:.045;y=t>.08?0:(Math.sin(P*f*t)>=0?1:-1)*g*Math.exp(Math.log(.001/g)*Math.min(t/d,1))}
+      else if(kind==='wood'){const[f1,f2]=[[950,2100],[1100,2450],[1500,3300]][lv],n=40*k44;y=Math.sin(P*f1*t)*Math.exp(-t/.022)+.45*Math.sin(P*f2*t)*Math.exp(-t/.012);if(i<n)y+=rnd()*(1-i/n)*.6;y*=Math.min(1,t/.0005)}
+      else if(kind==='rim'){const z=rnd(),hp=z-prev;prev=z;y=hp*Math.exp(-t/.006)*.5+Math.sin(P*[300,330,420][lv]*t)*Math.exp(-t/.018)+.5*Math.sin(P*[1150,1300,1700][lv]*t)*Math.exp(-t/.009)}
+      else{const f=[2300,2700,3600][lv],n=12*k44;y=Math.sin(P*f*t)*Math.exp(-t/.014);if(i<n)y+=(i%2?-1:1)*(1-i/n)}
+      a[i]=y}return a};
+  const rms=a=>{let s=0;for(let i=0;i<W;i++)s+=a[i]*a[i];return Math.sqrt(s/W)};
+  const b=[0,1,2].map(lv=>{const ref=rms(gen('beep',lv)),a=gen(tone,lv);let pk=0;for(const v of a)pk=Math.max(pk,Math.abs(v));const k=tone==='beep'?1:Math.min(ref/(rms(a)||1),.95/(pk||1));for(let i=0;i<N;i++)a[i]*=k;const B=ac.createBuffer(1,N,sr);B.getChannelData(0).set(a);return B});
+  cbuf={ac,tone,b};return b}
+function click(t,lv,out=bus){const s=ac.createBufferSource();s.buffer=mkClicks()[lv];s.connect(out);s.start(t)}
 function sched(){const ahead=document.hidden?1.6:A?.3:.14;while(nx&&nx.t<ac.currentTime+ahead){
     const q=inf(nx.o),[n,d]=q.time,bt=60/q.tempo*4/d/(song?rate:1),sub=d===8?1:clickSub,tot=n*(nx.c?1:(q.rest||1))*sub,dur=bt/sub,beat=nx.k/sub,whole=nx.k%sub===0,bi=beat%n;
     if(A&&!nx.c&&(nx.sync||A.dirty)){A.dirty=false;nx.sync=false;audioAt(nx.t,nx.o,beat*bt*rate)}
@@ -311,6 +325,7 @@ $('pkS').onclick=openSec;$('pkX').onclick=()=>{pick=null;paint();ui()};
 let clickOn=store.get('clk',true);$('clk').setAttribute('aria-pressed',clickOn);$('clk').onclick=()=>{clickOn=!clickOn;$('clk').setAttribute('aria-pressed',clickOn);store.set('clk',clickOn);toast(clickOn?'클릭 켬':'클릭 끔',1200)};
 $('ci').onclick=()=>{const v=$('ci').getAttribute('aria-pressed')!=='true';$('ci').setAttribute('aria-pressed',v);store.set('ci',v)};$('ci').setAttribute('aria-pressed',store.get('ci',true));
 $('vol').value=store.get('vol',.7);$('vol').oninput=e=>{store.set('vol',+e.target.value);if(bus)bus.gain.value=e.target.value**2};
+$('tone').value=tone;$('tone').onchange=async e=>{tone=e.target.value;store.set('tone',tone);if(playing)return;sound();try{await ac.resume()}catch{}if(ac.state!=='running')return;const g=ac.createGain();g.gain.value=$('vol').value**2;g.connect(ac.destination);const t=ac.currentTime+.05;click(t,2,g);click(t+.32,1,g);click(t+.64,1,g)};
 const subs=document.querySelectorAll('[data-sub]'),setSub=v=>{clickSub=[1,2,4].includes(+v)?+v:1;subs.forEach(b=>b.setAttribute('aria-pressed',+b.dataset.sub===clickSub))};setSub(store.get('sub',1));subs.forEach(b=>b.onclick=()=>{if(+b.dataset.sub===clickSub)return;setSub(b.dataset.sub);store.set('sub',clickSub);if(playing)jump(pos,true)});
 
 const zm=d=>{zoom=Math.max(.5,Math.min(2,+(zoom+d).toFixed(2)));store.set('zoom',zoom);size();follow(true)};$('zi').onclick=()=>zm(.1);$('zo').onclick=()=>zm(-.1);
