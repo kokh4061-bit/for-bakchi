@@ -1,6 +1,6 @@
 // 박치테라피 서비스 워커: 앱 파일을 기기에 저장해 오프라인에서도 열리게 한다.
 // 앱을 고칠 때마다 VERSION을 올리면 새 버전 알림이 뜬다.
-const VERSION = '2026-12-19-9';
+const VERSION = '2026-12-19-10';
 const CACHE = 'bakchi-' + VERSION;
 const FONTS = 'bakchi-fonts';
 const SHELL = ['./', 'index.html', 'app.js', 'engine.js', 'tpl.js', 'align.js', 'stretch.js',
@@ -8,7 +8,8 @@ const SHELL = ['./', 'index.html', 'app.js', 'engine.js', 'tpl.js', 'align.js', 
   'icon-512.png', 'icon-maskable-512.png', 'manifest.webmanifest', 'pwa.js'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)));
+  // 브라우저 캐시를 거치지 않고 서버에서 새로 받아 저장 (GitHub Pages는 10분까지 예전 파일을 줄 수 있음)
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: 'reload'})))));
 });
 
 self.addEventListener('activate', e => {
