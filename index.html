@@ -26,7 +26,7 @@ button.go,dialog .end button.go{background:var(--pri);color:var(--onp);font-weig
 #rx .fab:active{transform:scale(.94)}
 @media (min-width:700px) and (min-height:700px){#rx#rx p{font-size:20px}#rx#rx .fab{width:72px;height:72px;right:36px;bottom:36px}}
 @media (max-height:500px) and (orientation:landscape){#hero:not(.has) #rx{display:block!important}#rx#rx p{font-size:17px;line-height:1.65}}
-</style></head><body>
+</style></head><body><div id="edge" aria-hidden="true"></div>
 <style>
 header{display:flex;gap:2px;align-items:center;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--line)}
 #exit{display:none}.fs header,.fs #trow,.fs #more{display:none}.fs #exit{display:grid}.tg{width:48px;padding:0;display:grid;place-items:center}.tg .on,.tg.done .off{display:none}.tg.done .on{display:block}.hm header{background:var(--foot);color:var(--fi);border:0;padding:12px 12px 12px clamp(16px,4vw,32px)}.hm h1{font-size:20px}#home{display:flex;align-items:center;gap:2px;padding-left:4px}h1{flex:1;margin:0;font-size:18px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -185,4 +185,4 @@ footer>.r:not(#trow){display:grid!important;grid-template-columns:78px repeat(4,
 #loop svg,#clk svg,#more svg{width:26px;height:26px}
 #lpt{display:inline!important}
 #exit{grid-column:1/-1;grid-row:3;justify-self:center}
-}</style><style id="iosTop">@media not all and (max-height:500px) and (orientation:landscape){header{position:sticky;top:0;z-index:10}}</style></body></html>
+}</style><style id="iosTop">@media not all and (max-height:500px) and (orientation:landscape){header{position:sticky;top:0;z-index:10}}</style><style id="iosEdge">#edge{display:none}@supports (-webkit-touch-callout:none){@media (display-mode:standalone) and (min-height:500px){#edge{display:block;position:fixed;top:0;left:0;right:0;height:12px;background:var(--bg);z-index:2147483647;pointer-events:none}}}</style></body></html>
