@@ -73,7 +73,9 @@ const seen=new IntersectionObserver(es=>es.forEach(e=>{const p=pages[e.target.da
 async function build(){seen.disconnect();$('pages').textContent='';pages=[];const mine=doc,n=doc?doc.numPages:Math.ceil(song.bars.length/PP);
   for(let i=0;i<n;i++){const p=doc?await doc.getPage(i+1):null;if(doc!==mine)return;const W=p?p.view[2]-p.view[0]:520,H=p?p.view[3]-p.view[1]:40+RH*Math.ceil(Math.min(PP,song.bars.length-i*PP)/4),el=document.createElement('div');el.className='pg';el.dataset.i=i;const cv=document.createElement('canvas'),sv=document.createElementNS(NS,'svg');sv.setAttribute('viewBox',`0 0 ${W} ${H}`);el.append(cv,sv);$('pages').append(el);pages.push({i,p,W,H,el,cv,sv,w:0})}
   const c=document.createElement('div');c.id='cur';c.hidden=true;$('pages').append(c);$('pages').style.position='relative';size();pages.forEach(p=>seen.observe(p.el))}
-function size(){const w=Math.round(Math.max(280,Math.min(main.clientWidth-(main.clientWidth>1000?16:0),1400)*zoom));$('pages').style.width=w+'px';for(const p of pages){p.el.style.width=w+'px';p.el.style.height=w*p.H/p.W+'px';if(p.vis)draw(p)}cursor()}
+// 노치 여백: 악보 영역은 화면 끝까지 쓰되, 확대하지 않았을 때 악보는 여백 안쪽에 놓는다
+const insets=()=>{let d=$('insProbe');if(!d){d=document.createElement('div');d.id='insProbe';d.style.cssText='position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)';document.body.append(d)}const c=getComputedStyle(d);return[parseFloat(c.paddingLeft)||0,parseFloat(c.paddingRight)||0]};
+function size(){const[il,ir]=insets(),cw=main.clientWidth-il-ir,w=Math.round(Math.max(280,Math.min(cw-(cw>1000?16:0),1400)*zoom));$('pages').style.width=(w+il+ir)+'px';for(const p of pages){p.el.style.width=w+'px';p.el.style.height=w*p.H/p.W+'px';if(p.vis)draw(p)}cursor()}
 async function draw(p){const w=p.el.clientWidth*Math.min(2,devicePixelRatio||1);if(!w||p.w===w)return;p.w=w;if(!p.p){wave(p,w);return}p.task?.cancel();const c=document.createElement('canvas'),v=p.p.getViewport({scale:w/p.W,rotation:0});c.width=v.width;c.height=v.height;p.task=p.p.render({canvasContext:c.getContext('2d'),viewport:v});
   try{await p.task.promise;if(p.w!==w)return;c.replaceWith;p.cv.replaceWith(c);p.cv=c}catch{if(p.w===w)p.w=0}}
 // 파형은 지금 구간만 진하게
@@ -134,7 +136,7 @@ function follow(force){const b=song?.bars[seq()[pos]];if(!b||editing)return;cons
   // 한 쪽이 다 보이면 쪽 단위로 넘기고, 아니면 다음 줄까지 보이는 동안은 움직이지 않는다
   let y;if(p.el.clientHeight<=H+6)y=p.el.offsetTop-Math.max(0,(H-p.el.clientHeight)/2);
   else{const nx=song.bars.find(q=>q.line===b.line+1),ok=T(b)>=top-2&&B(nx||b)<=top+H;if(ok&&!force)return;y=T(b)-8}
-  main.scrollTo({top:Math.max(0,y),left:main.scrollWidth>main.clientWidth+4?Math.max(0,x-40):0,behavior:calm.matches||force?'auto':'smooth'})}
+  main.scrollTo({top:Math.max(0,y),left:main.scrollWidth>main.clientWidth+4?Math.max(0,x-40-insets()[0]):0,behavior:calm.matches||force?'auto':'smooth'})}
 
 // ---- 메트로놈: 오디오 시계로 미리 예약 ----
 let ac=null,bus=null,timer=0,raf=0,playing=false,nx=null,vis=[],lock=null;
