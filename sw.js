@@ -1,6 +1,6 @@
 // 박치테라피 서비스 워커: 앱 파일을 기기에 저장해 오프라인에서도 열리게 한다.
 // 앱을 고칠 때마다 VERSION을 올리면 새 버전 알림이 뜬다.
-const VERSION = '2026-12-19-7';
+const VERSION = '2026-12-19-8';
 const CACHE = 'bakchi-' + VERSION;
 const FONTS = 'bakchi-fonts';
 const SHELL = ['./', 'index.html', 'app.js', 'engine.js', 'tpl.js', 'align.js', 'stretch.js',
