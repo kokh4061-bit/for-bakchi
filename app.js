@@ -59,7 +59,9 @@ async function openFile(f){const host=ao()?song:null;stop();busy('악보를 읽�
     else toast(`${bars.length}마디, ♩=${s.tempo}${warn.length?' · 마디 번호가 안 맞는 줄이 있어요. 곡 정보를 확인해 주세요':''}`,warn.length?7000:3500);
   }catch(e){console.error(e);toast(e?.name==='PasswordException'?'암호가 걸린 PDF는 열 수 없어요.':'이 파일을 읽지 못했어요. PDF 파일인지 확인해 주세요.',6000)}busy(null)}
 // 안드로이드 설치 앱: 크롬·삼성 인터넷이 상태 표시줄 색을 바꿔 주지 않아서, 연습 화면에서는 상태 표시줄을 숨긴다
-const AFS=/Android/i.test(navigator.userAgent)&&matchMedia('(display-mode: standalone)').matches&&!!document.fullscreenEnabled;
+// 태블릿 크롬은 기본이 '데스크톱 사이트'라 UA에 Android가 없다 → 터치 되는 Linux도 안드로이드로 본다
+const ANDROID=/Android/i.test(navigator.userAgent)||navigator.userAgentData?.platform==='Android'||(/Linux/.test(navigator.userAgent)&&!/CrOS/.test(navigator.userAgent)&&navigator.maxTouchPoints>0);
+const AFS=ANDROID&&matchMedia('(display-mode: standalone)').matches&&!!document.fullscreenEnabled;
 let afsPick=0;
 const afsOn=f=>{if(!AFS||!(song||f)||document.fullscreenElement||document.querySelector('dialog[open]'))return;document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})};
 const afsOff=()=>{if(AFS&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
@@ -360,7 +362,7 @@ main.addEventListener('touchend',e=>{if(e.touches.length<2)done()});main.addEven
 // 안드로이드 뒤로 가기: 창 → 전체화면 → 곡 목록 순서로 닫고, 앱은 끄지 않는다
 addEventListener('popstate',()=>{if(skipPop){skipPop=false;return}const d=document.querySelector('dialog[open]');if(d&&song){d.close();history.pushState({song:1},'');return}if(song&&document.body.classList.contains('fs')){leave();history.pushState({song:1},'');return}if(song)home()});
 // 안드로이드 상태 표시줄 색: 라이트/다크 두 줄 대신 지금 모드의 색 한 줄로 (iOS는 그대로)
-if(/Android/i.test(navigator.userAgent)){const dk=matchMedia('(prefers-color-scheme: dark)'),sync=()=>{if(tcSaved)return;const h=document.head;h.querySelectorAll('meta[name=theme-color]').forEach(m=>m.remove());const m=document.createElement('meta');m.name='theme-color';m.content=dk.matches?'#0f1a2b':'#eaf4f0';h.append(m)};sync();dk.addEventListener('change',sync);addEventListener('tcsync',sync);addEventListener('fullscreenchange',()=>setTimeout(sync,0))}
+if(ANDROID){const dk=matchMedia('(prefers-color-scheme: dark)'),sync=()=>{if(tcSaved)return;const h=document.head;h.querySelectorAll('meta[name=theme-color]').forEach(m=>m.remove());const m=document.createElement('meta');m.name='theme-color';m.content=dk.matches?'#0f1a2b':'#eaf4f0';h.append(m)};sync();dk.addEventListener('change',sync);addEventListener('tcsync',sync);addEventListener('fullscreenchange',()=>setTimeout(sync,0))}
 // 휴대폰 세로 화면에서는 전체화면을 쓰지 않는다: 그 화면이 되면 바로 원래대로
 {const ph=matchMedia('(max-width:600px) and (orientation:portrait)');ph.addEventListener('change',e=>{if(e.matches&&(document.body.classList.contains('fs')||document.fullscreenElement))leave()})}document.addEventListener('fullscreenchange',()=>{const f=!!document.fullscreenElement;if(!f)wide(false);});
 $('add').onclick=()=>$('both').click();$('both').onchange=e=>{const L=[...e.target.files];e.target.value='';addFiles(L)};$('file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openFile(f)};
