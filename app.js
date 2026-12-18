@@ -310,7 +310,7 @@ $('dMenu').onclick=e=>{if(e.target===$('dMenu'))$('dMenu').close()}}
 $('org').onclick=()=>{organize=!organize;list()};$('find').oninput=list;
 $('more').onclick=()=>{const v=document.querySelector('footer').classList.toggle('open');$('more').setAttribute('aria-pressed',v)};
 // 크게 보기: 메뉴와 템포 줄을 접는다. 브라우저가 허락하면 진짜 전체 화면도 함께 쓴다
-const can=()=>!!document.fullscreenEnabled,wide=v=>{if(v){if(editing)setEdit(false);panel(false)}document.body.classList.toggle('fs',v&&!!song)};
+const can=()=>!!document.fullscreenEnabled,wide=v=>{if(v){if(editing)setEdit(false);panel(false)}const on=document.body.classList.toggle('fs',v&&!!song);for(const m of document.querySelectorAll('meta[name=theme-color]')){m.dataset.c??=m.content;m.content=on?'#ffffff':m.dataset.c}};
 const leave=async()=>{wide(false);if(document.fullscreenElement)try{await document.exitFullscreen()}catch{}};
 $('full').onclick=async()=>{if(document.fullscreenElement){leave();return}const up=innerHeight>innerWidth;wide(true);if(can())try{await document.documentElement.requestFullscreen();if(up)await screen.orientation?.lock?.('portrait')}catch{}};
 $('exit').onclick=leave;document.addEventListener('fullscreenchange',()=>{const f=!!document.fullscreenElement;if(!f)wide(false);$('full').classList.toggle('done',f);$('full').setAttribute('aria-label',f?'전체 화면 끝내기':'크게 보기')});
