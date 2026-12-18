@@ -1,3 +1,4 @@
+var afsWant=false;
 {
 const $=i=>document.getElementById(i),E=Engine,main=$('main'),NS='http://www.w3.org/2000/svg';
 pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';
@@ -43,7 +44,7 @@ async function list(){const a=(await tx('readonly',o=>o.getAll())||[]).sort((x,y
 let bzT=0,bzF=0;const fitBusy=()=>{const b=$('busy'),r=document.getElementById('main').getBoundingClientRect();Object.assign(b.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})};new ResizeObserver(()=>{if(!$('busy').hidden)fitBusy()}).observe(document.getElementById('main'));addEventListener('resize',()=>{if(!$('busy').hidden)fitBusy()});
 const trackBusy=()=>{if($('busy').hidden)return;fitBusy();requestAnimationFrame(trackBusy)};
 const painted=()=>Promise.race([new Promise(r=>setTimeout(r,1500)),(async()=>{for(let k=0;k<3;k++)await new Promise(r=>requestAnimationFrame(r));await Promise.all(pages.filter(p=>p.vis&&p.task).map(p=>p.task.promise.catch(()=>{})));await new Promise(r=>requestAnimationFrame(r))})()]);
-const busy=m=>{const b=$('busy');clearTimeout(bzF);if(m){$('busyT').textContent=m;if(b.hidden&&!bzT)bzT=setTimeout(()=>{bzT=0;b.classList.remove('out');fitBusy();b.hidden=false;requestAnimationFrame(trackBusy)},300);else if(!b.hidden)b.classList.remove('out')}else{clearTimeout(bzT);bzT=0;if(!b.hidden)bzF=setTimeout(()=>{b.classList.add('out');bzF=setTimeout(()=>{b.hidden=true;b.classList.remove('out')},250)},150)}};
+const busy=m=>{const b=$('busy');clearTimeout(bzF);if(m){$('busyT').textContent=m;if(b.hidden&&!bzT)bzT=setTimeout(()=>{bzT=0;b.classList.remove('out');fitBusy();b.hidden=false;requestAnimationFrame(trackBusy)},300);else if(!b.hidden)b.classList.remove('out')}else{clearTimeout(bzT);bzT=0;if(!b.hidden)bzF=setTimeout(()=>{b.classList.add('out');bzF=setTimeout(()=>{b.hidden=true;b.classList.remove('out')},250)},150);if(afsWant)afsAfterLoad()}};
 const load=bytes=>pdfjsLib.getDocument({data:bytes.slice(0),isEvalSupported:false,verbosity:0}).promise;
 async function parse(d){const P=[];for(let i=1;i<=d.numPages;i++){busy(`악보를 읽는 중 (${i}/${d.numPages}쪽)`);const p=await d.getPage(i);const tc=await p.getTextContent().catch(()=>null);P.push(E.page(E.shapes(await p.getOperatorList(),pdfjsLib.OPS,p.view),E.lines(tc,p.view)))}return E.merge(P)}
 function setForm(bars){for(const b of bars)delete b.sec;for(const x of E.form(bars)||[])bars[x.s].sec=x.name}
@@ -63,6 +64,8 @@ async function openFile(f){const host=ao()?song:null;stop();busy('악보를 읽�
 const ANDROID=/Android/i.test(navigator.userAgent)||navigator.userAgentData?.platform==='Android'||(/Linux/.test(navigator.userAgent)&&!/CrOS/.test(navigator.userAgent)&&navigator.maxTouchPoints>0);
 const AFS=ANDROID&&matchMedia('(display-mode: standalone)').matches&&!!document.fullscreenEnabled;
 let afsPick=0;
+// 로딩이 끝나고 연습 화면이 다 보인 다음에 전체 화면으로 들어간다
+const afsAfterLoad=()=>{let n=0;const t=setInterval(()=>{if(!afsWant||++n>40){clearInterval(t);return}if($('busy').hidden&&!bzT){clearInterval(t);afsWant=false;afsOn(1)}},100)};
 const afsOn=f=>{if(!AFS||!(song||f)||document.fullscreenElement||document.querySelector('dialog[open]'))return;document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})};
 const afsOff=()=>{if(AFS&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
 if(AFS){
@@ -73,7 +76,7 @@ if(AFS){
   document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement||!song)return;const wasFs=document.body.classList.contains('fs');setTimeout(()=>{if(!song||document.fullscreenElement||document.visibilityState!=='visible'||Date.now()<afsPick)return;if(!wasFs)home()},350)});
   // 다른 앱에 다녀오면 상태 표시줄이 돌아오므로, 악보를 누를 때 다시 숨긴다
 }
-async function show(s,d){let found=0;afsOn(1);if(!history.state?.song)history.pushState({song:1},'');stop();busy('악보를 여는 중');try{doc=s.bytes?d||await load(new Uint8Array(s.bytes)):null}catch{busy(null);toast('저장된 파일을 열지 못했어요.');return}
+async function show(s,d){let found=0;afsWant=AFS;if(!history.state?.song)history.pushState({song:1},'');stop();busy('악보를 여는 중');try{doc=s.bytes?d||await load(new Uint8Array(s.bytes)):null}catch{busy(null);toast('저장된 파일을 열지 못했어요.');return}
   if(!s.fv){try{const q=await parse(doc);if(q.bars.length===s.bars.length)s.bars.forEach((b,i)=>{const z=q.bars[i];for(const k of['ch','mel','db'])if(z[k])b[k]=z[k]});setForm(s.bars)}catch(e){console.error(e)}}
   // 예전에 템포를 못 찾아 100으로 둔 곡은 한 번 다시 읽는다
   if(s.bytes&&(s.fv||0)<2){if(s.tempo===100)try{const q=await parse(doc),b=q.bars.find(b=>b.tempo);if(b){s.tempo=b.tempo;if(q.bars.length===s.bars.length)q.bars.forEach((z,i)=>{if(i&&z.tempo&&z!==b)s.bars[i].tempo=z.tempo});found=b.tempo}}catch(e){console.error(e)}s.fv=2}
@@ -82,7 +85,7 @@ async function show(s,d){let found=0;afsOn(1);if(!history.state?.song)history.pu
   await build();refresh();main.scrollTop=0;await painted();busy(null);save();if(found)toast(`악보에서 템포를 다시 읽었어요. ♩=${found}`,6000)}
 let nameT;function showName(t){const n=$('tName');if(!matchMedia('(max-height:500px) and (orientation:landscape)').matches){n.hidden=true;return}n.textContent=t;n.hidden=false;n.classList.remove('off');clearTimeout(nameT);nameT=setTimeout(()=>n.classList.add('off'),2000)}
 let skipPop=false;
-function home(){afsOff();if(history.state?.song){skipPop=true;history.back()}$('tName').hidden=true;stop();dropAudio();song=null;document.body.classList.remove('ao');doc=null;loop=null;pos=0;store.set('last',null);$('hero').hidden=false;$('pages').hidden=true;$('pages').textContent='';pages=[];for(const i of HB)$(i).hidden=true;setEdit(false);$('title').textContent='박치테라피';$('toast').hidden=true;organize=false;$('find').value='';foot();list();ui()}
+function home(){afsWant=false;afsOff();if(history.state?.song){skipPop=true;history.back()}$('tName').hidden=true;stop();dropAudio();song=null;document.body.classList.remove('ao');doc=null;loop=null;pos=0;store.set('last',null);$('hero').hidden=false;$('pages').hidden=true;$('pages').textContent='';pages=[];for(const i of HB)$(i).hidden=true;setEdit(false);$('title').textContent='박치테라피';$('toast').hidden=true;organize=false;$('find').value='';foot();list();ui()}
 
 // ---- 쪽 그리기: 보이는 쪽만 ----
 const seen=new IntersectionObserver(es=>es.forEach(e=>{const p=pages[e.target.dataset.i];if(p){p.vis=e.isIntersecting;p.vis?draw(p):p.cv&&(p.cv.width=p.cv.height=0,p.w=0)}}),{root:main,rootMargin:'60% 0px'});
