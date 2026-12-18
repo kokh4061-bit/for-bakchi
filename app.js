@@ -304,7 +304,7 @@ async function addFiles(L){if(!L.length)return;const P=[],M=[],bad=[];for(const 
 {const F=document.querySelector('footer'),cp=()=>$('bpmc').textContent=$('bpm').textContent;new MutationObserver(cp).observe($('bpm'),{childList:true,characterData:true,subtree:true});cp();
 $('bpmc').onclick=()=>{const v=F.classList.toggle('tempo');$('bpmc').setAttribute('aria-expanded',v)};
 $('menu').onclick=()=>{const L=$('mList');L.textContent='';$('mTitle').textContent=song?song.title:'';const ao_=document.body.classList.contains('ao');
-  for(const id of['aud','addpdf','info','edit','zi','zo']){const t=$(id);if(t.hidden||t.classList.contains('au')&&!ao_)continue;const b=document.createElement('button');b.textContent=t.textContent.trim()||t.getAttribute('aria-label');b.onclick=()=>{$('dMenu').close();t.click()};L.append(b)}
+  for(const id of['aud','addpdf','info','edit','zi','zo']){const t=$(id);if(t.hidden||t.offsetParent||t.classList.contains('au')&&!ao_)continue;const b=document.createElement('button');b.textContent=t.textContent.trim()||t.getAttribute('aria-label');b.onclick=()=>{$('dMenu').close();t.click()};L.append(b)}
   $('dMenu').showModal()};
 $('dMenu').onclick=e=>{if(e.target===$('dMenu'))$('dMenu').close()}}
 $('org').onclick=()=>{organize=!organize;list()};$('find').oninput=list;
