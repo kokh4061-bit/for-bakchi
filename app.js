@@ -88,7 +88,10 @@ let skipPop=false;
 function home(){afsWant=false;afsOff();if(history.state?.song){skipPop=true;history.back()}$('tName').hidden=true;stop();dropAudio();song=null;document.body.classList.remove('ao');doc=null;loop=null;pos=0;store.set('last',null);$('hero').hidden=false;$('pages').hidden=true;$('pages').textContent='';pages=[];for(const i of HB)$(i).hidden=true;setEdit(false);$('title').textContent='박치테라피';$('toast').hidden=true;organize=false;$('find').value='';foot();list();ui()}
 
 // ---- 쪽 그리기: 보이는 쪽만 ----
-const seen=new IntersectionObserver(es=>es.forEach(e=>{const p=pages[e.target.dataset.i];if(p){p.vis=e.isIntersecting;p.vis?draw(p):p.cv&&(p.cv.width=p.cv.height=0,p.w=0)}}),{root:main,rootMargin:'60% 0px'});
+// 화면 1.5개 앞뒤까지 미리 그려 둔다. 재생 중 화면이 미끄러지는 동안에는 그리기를 미뤄서 움직임이 끊기지 않게 한다
+const moving=()=>playing&&(!!glide||tgtY!==null);
+function drawSoon(p){if(!p.vis)return;if(moving()){clearTimeout(p.wait);p.wait=setTimeout(()=>drawSoon(p),120);return}draw(p)}
+const seen=new IntersectionObserver(es=>es.forEach(e=>{const p=pages[e.target.dataset.i];if(p){p.vis=e.isIntersecting;p.vis?drawSoon(p):p.cv&&(clearTimeout(p.wait),p.cv.width=p.cv.height=0,p.w=0)}}),{root:main,rootMargin:'150% 0px'});
 async function build(){seen.disconnect();$('pages').textContent='';pages=[];const mine=doc,n=doc?doc.numPages:Math.ceil(song.bars.length/PP);
   for(let i=0;i<n;i++){const p=doc?await doc.getPage(i+1):null;if(doc!==mine)return;const W=p?p.view[2]-p.view[0]:520,H=p?p.view[3]-p.view[1]:40+RH*Math.ceil(Math.min(PP,song.bars.length-i*PP)/4),el=document.createElement('div');el.className='pg';el.dataset.i=i;const cv=document.createElement('canvas'),sv=document.createElementNS(NS,'svg');sv.setAttribute('viewBox',`0 0 ${W} ${H}`);el.append(cv,sv);$('pages').append(el);pages.push({i,p,W,H,el,cv,sv,w:0})}
   const c=document.createElement('div');c.id='cur';c.hidden=true;$('pages').append(c);$('pages').style.position='relative';size();pages.forEach(p=>seen.observe(p.el))}
