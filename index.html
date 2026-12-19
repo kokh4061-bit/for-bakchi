@@ -215,14 +215,15 @@ body #apanel:not([hidden]){flex:0 1 auto;min-height:0;overflow-y:auto;overscroll
 /* 목록: 긴 제목은 두 줄까지 */
 #songs .sg b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 </style><style id="phMix">
-/* 휴대폰 세로: 음원·클릭 슬라이더를 같은 길이로 나란히, 소리 선택은 오른쪽에 */
+/* 휴대폰 세로: 설정 줄을 위 버튼 줄과 같은 칸(78px · 4칸 · 78px)으로 — 카운트인이 설정 버튼과 같은 세로줄에 오게 */
 @media (max-width:600px) and (orientation:portrait){
- footer.open .mo{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;row-gap:6px;align-items:center}
- .mo #subs{grid-column:1}.mo #ci{grid-column:2;justify-self:end}
- .mo #avl,.mo label:has(#vol){grid-column:1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:12px;min-width:0}
+ footer.open .mo{display:grid;grid-template-columns:78px repeat(4,minmax(0,1fr)) 78px;column-gap:0;row-gap:6px;align-items:center}
+ .mo #subs{grid-column:1/5;grid-row:1}
+ .mo #ci{grid-column:5/7;grid-row:1;justify-self:center;min-width:76px;padding:0 6px;margin:0;box-sizing:border-box}
+ .mo #avl,.mo label:has(#vol){grid-column:1/5;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:12px;min-width:0;margin-right:12px}
  .mo #avl[hidden]{display:none}
  .mo #avol,.mo #vol{width:100%!important;min-width:0;margin:0}
- .mo label:has(#tone){grid-column:2;grid-row:2;justify-self:end;display:flex;align-items:center;gap:10px}
+ .mo label:has(#tone){grid-column:5/7;grid-row:2;justify-self:center;display:flex;align-items:center;gap:6px;white-space:nowrap}
  .mo:has(#avl:not([hidden])) label:has(#tone){grid-row:2/span 2}
 }
 </style><style id="mixB">
