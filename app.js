@@ -3,7 +3,7 @@ var afsWant=false,busyOn=false;
 const $=i=>document.getElementById(i),E=Engine,main=$('main'),NS='http://www.w3.org/2000/svg';
 pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('bass.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('bass.'+k,JSON.stringify(v))}catch{}}};
-let song=null,doc=null,N=[],C=[],ord=[],loop=null,pick=null,zoom=store.get('zoom',1),editing=false,tool='bar',undo=[],pages=[],pos=0;
+let resume=null,song=null,doc=null,N=[],C=[],ord=[],loop=null,pick=null,zoom=store.get('zoom',1),editing=false,tool='bar',undo=[],pages=[],pos=0;
 let clickSub=1,rate=1,base=100,solo=store.get('solo',100),cum=[],total=0,blocks=[];
 const HB=['home','zo','zi','aud','edit','info'],ao=()=>!!song&&!song.bytes;
 const PL='<svg viewBox="0 0 24 24"><path d="M5 2l17 10L5 22z"/></svg>',PA='<svg viewBox="0 0 24 24"><path d="M4 2h6v20H4zM14 2h6v20h-6z"/></svg>';
@@ -248,18 +248,27 @@ function sound(){if(ac)return;ac=new (window.AudioContext||window.webkitAudioCon
 // 전화나 다른 앱 때문에 멈춘 오디오는 새로 만든다
 function resetSound(){try{ac?.close()}catch{}ac=null;bus=null;abus=null;src=null;st=null;stFor=null}
 async function play(noCount){if(song&&!song.bars.length){toast('먼저 마디를 표시해 주세요.');return}if(editing)setEdit(false);
-  loud(true);if(ac&&ac.state!=='running'&&ac.state!=='suspended')resetSound();sound();
-  const on=async()=>{try{await Promise.race([ac.resume(),new Promise(r=>setTimeout(r,700))])}catch{}return ac.state==='running'};
+  loud(true);if(ac&&ac.state!=='running'&&ac.state!=='suspended')resetSound();const reused=!!ac;sound();
+  const on=async(chk)=>{try{await Promise.race([ac.resume(),new Promise(r=>setTimeout(r,700))])}catch{}if(ac.state!=='running')return false;if(!chk)return true;const t=ac.currentTime;await new Promise(r=>setTimeout(r,90));return ac.currentTime>t};
   // 안 켜지면 오디오를 새로 만들어 한 번 더 시도한다
-  if(!await on()){resetSound();sound();if(!await on()){resetSound();loud(false);toast('소리를 켜지 못했어요. 재생을 한 번 더 눌러 주세요.',6000);return}}
+  if(!await on(reused)){resetSound();sound();if(!await on()){resetSound();loud(false);toast('소리를 켜지 못했어요. 재생을 한 번 더 눌러 주세요.',6000);return}}
   bus=ac.createGain();bus.gain.value=$('vol').value**2;bus.connect(ac.destination);vis=[];lastLine=null;if(pos>=seq().length)pos=0;
-  if(A)await ready();if(playing||!ac)return;nx={sync:true,o:song?pos:0,k:0,t:ac.currentTime+(A?.35:.12),c:noCount!==true&&$('ci').getAttribute('aria-pressed')==='true'&&song?1:0};playing=true;sched();timer=setInterval(sched,25);raf=requestAnimationFrame(frame);follow();ui();
+  if(A)await ready();if(playing||!ac)return;nx={sync:true,o:song?pos:0,k:0,t:ac.currentTime+(A?.35:.12),c:noCount!==true&&$('ci').getAttribute('aria-pressed')==='true'&&song?1:0};
+  // 정지한 그 순간부터 이어서: 음원은 멈춘 위치에서 바로, 클릭은 다음 박부터
+  if(song&&resume&&resume.o===pos&&resume.s===seq()){const r=resume,q=inf(r.o),[n,d]=q.time,bt=60/q.tempo*4/d/rate,sub=d===8?1:clickSub,dur=bt/sub,tot=n*(q.rest||1)*sub,kp=r.beat*sub,kc=Math.min(tot,Math.ceil(kp-1e-6)),t0=nx.t;
+    nx={sync:false,o:r.o,k:kc,t:t0+(kc-kp)*dur,c:0};
+    if(kc>=tot){nx.k=0;nx.sync=true;if(r.o+1<seq().length)nx.o=r.o+1;else if(loop)nx.o=0;else nx=null}
+    vis.push({t:t0,o:r.o,c:0,beat:r.beat,len:tot/sub,dur:(kc-kp)/sub,sec:(kc-kp)*dur,n});if(!nx)vis.push({t:t0+(kc-kp)*dur,end:1});
+    if(A)audioAt(t0,r.o,r.beat*bt*rate)}
+  resume=null;playing=true;sched();timer=setInterval(sched,25);raf=requestAnimationFrame(frame);follow();ui();
   try{lock=await navigator.wakeLock?.request('screen')}catch{}}
-function stop(){if(!playing)return;playing=false;glide=null;lastGlide=-1;clearInterval(timer);cancelAnimationFrame(raf);bus?.disconnect();nx=null;vis=[];hush();loud(false);lamp(-1,$('beats').children.length||4);lock?.release?.().catch(()=>{});lock=null;ui();if(song){mark();cursor()}}
-const jump=(o,noCount)=>{const p=playing;if(p)stop();pos=Math.max(0,Math.min(o,seq().length-1));mark();cursor();follow(true);ui();if(p)play(noCount)};
+function stop(){if(!playing)return;
+  resume=null;if(song&&ac&&vis.length){const now=ac.currentTime-(ac.outputLatency||0);let v=vis[0];for(const w of vis)if(w.t<=now)v=w;if(v&&!v.end&&!v.c&&v.t<=now){const b=v.beat+Math.min(1,(now-v.t)/v.sec)*v.dur;if(b>.05&&b<v.len-.02)resume={o:v.o,beat:b,len:v.len,s:seq()}}}
+  playing=false;glide=null;lastGlide=-1;clearInterval(timer);cancelAnimationFrame(raf);bus?.disconnect();nx=null;vis=[];hush();loud(false);lamp(-1,$('beats').children.length||4);lock?.release?.().catch(()=>{});lock=null;ui();if(song){mark();cursor(resume&&resume.o===pos?resume.beat/resume.len:0)}}
+const jump=(o,noCount)=>{const p=playing;if(p)stop();resume=null;pos=Math.max(0,Math.min(o,seq().length-1));mark();cursor();follow(true);ui();if(p)play(noCount)};
 document.addEventListener('visibilitychange',()=>{if(playing)sched();if(!document.hidden)wake()});
-// 다른 앱에 다녀오면 아이폰은 오디오를 '중단' 상태로 두고, 그 상태에서는 다시 켜지지 않는다 → 돌아온 순간 정리해 두고 재생을 누르면 새로 만든다
-function wake(){if(!ac||ac.state==='running')return;if(playing)stop();resetSound()}
+// 다른 앱에 다녀오면 아이폰은 오디오를 '중단' 상태로 두거나, '켜짐'이라면서 시계가 멈춰 있기도 하다 → 재생 중이 아니면 돌아온 순간 버리고, 재생을 누르면 새로 만든다
+function wake(){if(!ac)return;if(playing&&ac.state==='running'){const me=ac,t=me.currentTime;setTimeout(()=>{if(me===ac&&playing&&me.currentTime<=t){stop();resetSound()}},150);return}if(playing)stop();resetSound()}
 addEventListener('pageshow',e=>{if(e.persisted)wake()});
 
 // ---- 음원: 악보 시간에 첫 박 위치를 더해 같은 시계로 재생 ----
