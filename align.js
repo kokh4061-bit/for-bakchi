@@ -47,6 +47,15 @@ function tempo(F){const v=F.on,n=v.length,ac=l=>{const q=l*F.fr,i=q|0,f=q-i;let 
   let R=[-1,best[1],0];const go=(b,step,l,h)=>{for(let o=l;o<h;o+=step){const s=comb(b,o,F.first,E,60/b)+.5*comb(b,o,F.first,E,30/b);if(s>R[0])R=[s,b,o]}},c=best[1];
   for(let b=c*.985;b<=c*1.015;b+=c*.0002)go(b,.012,0,60/b);{const b0=R[1],o0=R[2];for(let b=b0*.9997;b<=b0*1.0003;b+=b0*.00005)go(b,.003,o0-.018,o0+.018)}
   {const r=Math.round(R[1]);if(Math.abs(R[1]-r)<r*.0004){const o=R[2];R=[-1,r,o];go(r,.002,o-.03,o+.03)}}
+  // 빠른 곡을 절반 템포로 잡는 실수 바로잡기: 킥(저음)과 스네어(고음)가 박과 '박 사이'에 엇갈려 실리면 실제 박은 두 배다
+  // (제대로 잡은 곡은 박 위가 저음·고음 모두 세고, 박 사이는 둘 다 약하다)
+  {const b0=R[1],st0=60/b0;if(b0*2>=120&&b0*2<=215&&F.env&&F.env.length>8){const E=F.env,n=E.length,lo=new Float32Array(n),hi=new Float32Array(n);
+    for(let f=1;f<n;f++){let l=0,h=0;for(let k=0;k<E[f].length;k++){const d=Math.expm1(E[f][k])-Math.expm1(E[f-1][k]);if(d>0){if(k<=3)l+=d;else if(k>=5)h+=d}}lo[f]=l;hi[f]=h}
+    const pk=(a,t)=>{const i=Math.round(t*F.fr);let m=0;for(let j=i-2;j<=i+2;j++)if(j>=0&&j<n&&a[j]>m)m=a[j];return m};
+    let L0=0,L1=0,H0=0,H1=0,c=0;for(let t=R[2]+Math.ceil((F.first-R[2])/st0)*st0;t+st0<F.last-1;t+=st0){L0+=pk(lo,t);L1+=pk(lo,t+st0/2);H0+=pk(hi,t);H1+=pk(hi,t+st0/2);c++}
+    const lr=L0/(L1||1e-9),hr=H0/(H1||1e-9);
+    if(c>16&&(lr<1.3&&hr>1.6||lr>.77&&hr<.6)){const c2=b0*2;R=[-1,c2,R[2]];for(let b=c2*.998;b<=c2*1.002;b+=c2*.0001)go(b,.004,R[2]-st0/2-.02,R[2]+.02);
+      const r=Math.round(R[1]);if(Math.abs(R[1]-r)<r*.0006){const o=R[2];R=[-1,r,o];go(r,.002,o-.02,o+.02)}}}}
   const bpm=R[1],st=60/bpm;let sum=0;for(const q of v)sum+=q;const strength=comb(bpm,R[2],F.first,E,st)/(sum/n||1);
   let drift=0;for(let a=F.first;a+16<F.last;a+=16){let m=[-1,0];for(let d=-.14;d<=.14;d+=.005){const s=comb(bpm,R[2]+d,a,a+16,st/2);if(s>m[0])m=[s,d]}drift=Math.max(drift,Math.abs(m[1]))}
   return{bpm:Math.round(bpm*100)/100,phase:R[2],strength,drift,...down(F,bpm,R[2])}}
