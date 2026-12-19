@@ -89,7 +89,7 @@ function home(){afsWant=false;afsOff();if(history.state?.song){skipPop=true;hist
 
 // ---- 쪽 그리기: 보이는 쪽만 ----
 // 화면 1.5개 앞뒤까지 미리 그려 둔다. 재생 중 화면이 미끄러지는 동안에는 그리기를 미뤄서 움직임이 끊기지 않게 한다
-const moving=()=>playing&&(!!glide||tgtY!==null);
+const moving=()=>playing&&(performance.now()<natUntil||tgtY!==null);
 function drawSoon(p){if(!p.vis)return;if(moving()){clearTimeout(p.wait);p.wait=setTimeout(()=>drawSoon(p),120);return}draw(p)}
 const seen=new IntersectionObserver(es=>es.forEach(e=>{const p=pages[e.target.dataset.i];if(p){p.vis=e.isIntersecting;p.vis?drawSoon(p):p.cv&&(clearTimeout(p.wait),p.cv.width=p.cv.height=0,p.w=0)}}),{root:main,rootMargin:'150% 0px'});
 async function build(){seen.disconnect();$('pages').textContent='';pages=[];const mine=doc,n=doc?doc.numPages:Math.ceil(song.bars.length/PP);
@@ -162,7 +162,7 @@ function mark(){document.querySelectorAll('.pg .now').forEach(e=>e.classList.rem
 function cursor(f=0){const c=$('cur');if(!c)return;const b=song?.bars[seq()[pos]];if(!b||editing||!pages[b.pg]){c.hidden=true;return}const p=pages[b.pg],k=p.el.clientWidth/p.W,nb=song.bars[seq()[pos+1]],end=nb&&nb.pg===b.pg&&nb.line===b.line&&nb.cx>b.cx&&Math.abs(nb.x0-b.x1)<12?nb.cx:b.x1;c.hidden=false;curX=p.el.offsetLeft+(b.cx+(end-b.cx)*Math.min(1,f))*k;c.style.left='0px';c.style.transform=`translate3d(${curX.toFixed(2)}px,0,0)`;c.style.top=p.el.offsetTop+(b.y0-10)*k+'px';c.style.height=(b.y1-b.y0+22)*k+'px'}
 let lastLine=null,curX=0;const calm=matchMedia('(prefers-reduced-motion:reduce)');
 function follow(force){const b=song?.bars[seq()[pos]];if(!b||editing)return;const p=pages[b.pg];if(!p)return;
-  const key=b.pg+':'+b.line,nl=key!==lastLine;lastLine=key;if(nl&&!glide)lastGlide=-1;
+  const key=b.pg+':'+b.line,nl=key!==lastLine;lastLine=key;if(nl&&performance.now()>=natUntil)lastGlide=-1;
   const k=p.el.clientWidth/p.W,T=q=>pages[q.pg].el.offsetTop+(q.y0-32)*k,B=q=>pages[q.pg].el.offsetTop+(q.y1+14)*k,top=main.scrollTop,H=main.clientHeight,W=main.clientWidth,L=main.scrollLeft,il=insets()[0];
   // 위아래 여유: 화면 높이의 15% (36~140px). 다음 줄이 아래 여유 칸에 닿으면 미리 넘기고, 넘길 때도 현재 줄 위로 여유를 둔다
   const m=Math.min(140,Math.max(36,H*.15)),mx=Math.min(90,Math.max(24,W*.1)),wide=main.scrollWidth>W+4;
@@ -177,15 +177,18 @@ function follow(force){const b=song?.bars[seq()[pos]];if(!b||editing)return;cons
   if(wide){const x0=p.el.offsetLeft+b.x0*k,x1=p.el.offsetLeft+b.x1*k,nb=song.bars[seq()[pos+1]],ahead=nb&&nb.pg===b.pg&&nb.line===b.line?p.el.offsetLeft+nb.x1*k:x1;if(force||nl||x0<L+il+4||Math.min(ahead,x0+W-2*mx)>L+W-mx)x=x0-mx-il}
   else if(L)x=0;
   if(y===null&&x===null)return;fx=x;
-  if(playing&&!force&&glide)return;
-  if(playing&&!force){if(y!==null){tgtY=Math.max(0,Math.min(main.scrollHeight-H,y));cY=top}cX=L;return}
+  if(playing&&!force&&performance.now()<natUntil)return;
+  if(playing&&!force){if(y!==null)nat(L,Math.min(main.scrollHeight-H,y));else cX=L;return}
   main.scrollTo({top:y===null?top:Math.max(0,y),left:x===null?L:Math.max(0,x),behavior:calm.matches||force||(x!==null&&(x<L-4||x-L>W*.8))?'auto':'smooth'})}
 // 커서는 마디 끝에서 다음 마디 첫 박 자리까지 이어서 움직여, 마디가 바뀔 때 툭 튀지 않는다
 // 재생 중 화면 이동: 마디마다 툭툭 넘기지 않고, 커서를 화면 왼쪽 35% 지점에 두고 계속 부드럽게 따라간다(앞쪽 65%가 미리 보임).
 // 줄이 바뀌어 크게 움직일 때도 순간이동 대신 짧게 미끄러지듯 이동한다.
 let fx=null,tgtX=null,tgtY=null,cX=0,cY=0,chT=0;
 // 미리 출발: 줄의 마지막 마디가 끝나기 조금 전에, 다음 줄 첫 자리로 빠르게(거리와 상관없이 짧은 시간에) 옮겨 간다
-let glide=null,lastGlide=-1;const GL_LEAD=170,GL_MS=300,easeIO=t=>t<.5?2*t*t:1-2*(1-t)*(1-t);
+// 위아래·줄 바꿈 이동은 브라우저 내장 부드러운 스크롤에 맡긴다(앱 작업과 따로 돌아서 바빠도 끊기지 않는다). 그동안은 앱이 스크롤을 건드리지 않는다
+let natUntil=0;const nat=(x,y)=>{main.scrollTo({left:Math.max(0,x),top:Math.max(0,y),behavior:calm.matches?'auto':'smooth'});natUntil=calm.matches?0:performance.now()+700;cX=x;cY=y;tgtY=null};
+main.addEventListener('scrollend',()=>{natUntil=0});
+let glide=null,lastGlide=-1;const GL_LEAD=140,GL_MS=300,easeIO=t=>t<.5?2*t*t:1-2*(1-t)*(1-t);
 function nextSpot(nb,W,H){const p=pages[nb.pg];if(!p)return null;const k=p.el.clientWidth/p.W,T=main.scrollTop,m=Math.min(140,Math.max(36,H*.15));
   const x=main.scrollWidth>W+4?Math.max(0,Math.min(main.scrollWidth-W,p.el.offsetLeft+nb.cx*k-W*.35-insets()[0]/2)):main.scrollLeft;
   let y=T;if(p.el.clientHeight<=H+6)y=p.el.offsetTop-Math.max(0,(H-p.el.clientHeight)/2);
@@ -193,10 +196,10 @@ function nextSpot(nb,W,H){const p=pages[nb.pg];if(!p)return null;const k=p.el.cl
   return{x,y:Math.max(0,Math.min(main.scrollHeight-H,y))}}
 function chase(rem){if(!playing)return;const now=performance.now(),dt=now-chT>200?16:now-chT;chT=now;
   const W=main.clientWidth,H=main.clientHeight,wide=main.scrollWidth>W+4,c=$('cur');
-  if(glide){const e=easeIO(Math.min(1,(now-glide.t0)/glide.ms));cX=glide.x0+(glide.x1-glide.x0)*e;cY=glide.y0+(glide.y1-glide.y0)*e;main.scrollTo(cX,cY);if(e<1)return;glide=null;tgtY=null;tgtX=cX;return}
+  if(now<natUntil)return;
   if(rem!=null&&rem<=GL_LEAD&&!calm.matches){const b=song.bars[seq()[pos]],nb=song.bars[seq()[pos+1]];
     if(b&&nb&&(nb.pg!==b.pg||nb.line!==b.line)&&lastGlide!==pos){const t=nextSpot(nb,W,H);
-      if(t&&(Math.abs(t.x-main.scrollLeft)>4||Math.abs(t.y-main.scrollTop)>4)){glide={from:pos,t0:now,ms:GL_MS,x0:main.scrollLeft,y0:main.scrollTop,x1:t.x,y1:t.y};lastGlide=pos;return}}}
+      if(t&&(Math.abs(t.x-main.scrollLeft)>4||Math.abs(t.y-main.scrollTop)>4)){nat(t.x,t.y);lastGlide=pos;return}}}
   if(wide&&c&&!c.hidden)tgtX=Math.max(0,Math.min(main.scrollWidth-W,curX-W*.35-insets()[0]/2));else if(!wide)tgtX=null;
   if(tgtX===null&&tgtY===null)return;
   const L=main.scrollLeft,T=main.scrollTop;if(Math.abs(cX-L)>3)cX=L;if(Math.abs(cY-T)>3)cY=T;
@@ -265,7 +268,7 @@ async function play(noCount){if(song&&!song.bars.length){toast('먼저 마디를
     if(A)audioAt(t0,r.o,r.beat*bt*rate)}
   resume=null;playing=true;sched();timer=setInterval(sched,25);raf=requestAnimationFrame(frame);follow();ui();
   try{lock=await navigator.wakeLock?.request('screen')}catch{}}
-function stop(){if(!playing)return;
+function stop(){if(!playing)return;natUntil=0;
   resume=null;if(song&&ac&&vis.length){const now=ac.currentTime-(ac.outputLatency||0);let v=vis[0];for(const w of vis)if(w.t<=now)v=w;if(v&&!v.end&&!v.c&&v.t<=now){const b=v.beat+Math.min(1,(now-v.t)/v.sec)*v.dur;if(b>.05&&b<v.len-.02)resume={o:v.o,beat:b,len:v.len,s:seq()}}}
   playing=false;glide=null;lastGlide=-1;clearInterval(timer);cancelAnimationFrame(raf);bus?.disconnect();nx=null;vis=[];hush();loud(false);lamp(-1,$('beats').children.length||4);lock?.release?.().catch(()=>{});lock=null;ui();if(song){mark();cursor(resume&&resume.o===pos?resume.beat/resume.len:0)}}
 const jump=(o,noCount)=>{const p=playing;if(p)stop();resume=null;pos=Math.max(0,Math.min(o,seq().length-1));mark();cursor();follow(true);ui();if(p)play(noCount)};
