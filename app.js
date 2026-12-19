@@ -20,7 +20,7 @@ let saveWarned=false;
 const save=async()=>{if(!song)return;song.rate=rate;song.at=Date.now();const s=song;if(!await tx('readwrite',o=>o.put(s))&&!saveWarned){saveWarned=true;toast('이 브라우저에는 악보를 저장할 수 없어요. 다음에 다시 열어 주세요.')}};
 let organize=false;
 // 메인 화면: 곡이 있으면 목록이 중심, 없으면 안내 그림
-function foot(){const F=document.querySelector('footer');F.hidden=!song;if(!song){F.classList.remove('tempo','open');$('bpmc').setAttribute('aria-expanded',false)}$('menu').hidden=!song;document.body.classList.toggle('hm',!song);if(song)$('org').hidden=true;else document.body.classList.remove('fs');$('full').hidden=!song&&!document.fullscreenEnabled}
+function foot(){const F=document.querySelector('footer');F.hidden=!song;if(!song){F.classList.remove('tempo','open');$('bpmc').setAttribute('aria-expanded',false);$('more').setAttribute('aria-pressed',false)}$('menu').hidden=!song;document.body.classList.toggle('hm',!song);if(song)$('org').hidden=true;else document.body.classList.remove('fs');$('full').hidden=!song&&!document.fullscreenEnabled}
 const ago=t=>{const n=new Date(),d=new Date(t),m=Math.floor((n-d)/6e4),day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()),k=Math.round((day(n)-day(d))/864e5),h=d.getHours();
   return k<1?(m<1?'방금 전':m<60?m+'분 전':Math.floor(m/60)+'시간 전'):k<2?`${h<12?'오전':'오후'} ${h%12||12}:${String(d.getMinutes()).padStart(2,'0')}`:k<7?k+'일 전':(d.getFullYear()===n.getFullYear()?'':d.getFullYear()+'년 ')+(d.getMonth()+1)+'월 '+d.getDate()+'일'};
 // 연 날짜로 묶기
