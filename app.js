@@ -431,4 +431,68 @@ for(const[x,y]of[[106,300],[476,300]])h+=`<circle cx="${x}" cy="${y}" r="27" fil
 [[90,7],[230,10],[370,14],[510,19]].forEach(([y,w])=>{h+=`<rect y="${y+w+7}" width="600" height="${w}" fill="#0c1830"/><rect y="${y}" width="600" height="${w}" fill="#9b978f"/><rect y="${y}" width="600" height="${w*.35}" fill="#f1eee8"/>`});
 [[106,90,7,'C'],[476,230,10,'A'],[476,370,14,'E']].forEach(([x,y,w,t])=>{h+=`<circle cx="${x}" cy="${y+w/2}" r="36" fill="#d9482f"/><text x="${x}" y="${y+w/2+13}" text-anchor="middle" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="600" font-size="38" fill="#fff">${t}</text>`});$('neck').innerHTML=h}
 if(AFS)document.addEventListener('pointerup',e=>{if(song&&!e.target.closest?.('#home,input,label,dialog'))afsOn()});foot();ui();list();const last=store.get('last',null);if(last)tx('readonly',o=>o.get(last)).then(s=>{if(s&&!song)show(s)});
+// ---- 이스터에그: 박치 진단 — 목록 화면에서 로고를 빠르게 5번 누르면 열린다 ----
+// 템포 60~180 무작위, 메트로놈 8번을 들려준 뒤 소리는 끄고 4박 표시만 계속 움직인다. 그동안 8번 두드린 시간을 재서 처방전을 준다.
+(()=>{const lg=$('logo');if(!lg)return;let n=0,lt=0;
+  lg.style.cursor='pointer';
+  lg.addEventListener('pointerdown',()=>{if(song)return;const t=performance.now();n=t-lt<500?n+1:1;lt=t;if(n>=5){n=0;eggOpen()}});
+  const ICON=`<svg viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(50 50) scale(1.07) translate(-48.5 -49.5)"><ellipse cx="39" cy="71.5" rx="13.4" ry="9.8" transform="rotate(-22 39 71.5)" fill="#1A2B4C"/><rect x="49.2" y="16" width="5.8" height="56" rx="1.6" fill="#1A2B4C"/><path d="M54 16.5h1c2 10.2 18.4 12.7 17.4 30.1-.4 6.2-3.1 9.2-5.7 11.3 2.1-8.2 1-15.4-11.7-20.4H54z" fill="#1A2B4C"/><g class="band"><g transform="rotate(-28 52.1 43)"><rect x="32.6" y="35.4" width="39" height="15.2" rx="7.6" fill="#F2D2B4" stroke="#D9A77F" stroke-width=".9"/><rect x="46" y="35.85" width="12.2" height="14.3" fill="#E6BB93"/><g fill="#C9966E"><circle cx="49.4" cy="40.3" r="1"/><circle cx="54.8" cy="40.3" r="1"/><circle cx="49.4" cy="45.7" r="1"/><circle cx="54.8" cy="45.7" r="1"/><circle cx="37.6" cy="43" r=".8"/><circle cx="66.6" cy="43" r=".8"/></g></g></g></g></svg>`;
+  let D=null,run=null;
+  const build=()=>{D=document.createElement('dialog');D.id='dEgg';D.setAttribute('aria-label','박치 진단');
+    D.innerHTML=`<div id="egRun"><p class="egT">박치 진단</p><p class="egD" id="egMsg">잘 들어 보세요</p><p class="egB">♩ = <b id="egBpm"></b></p>
+      <div class="egDots"><i></i><i></i><i></i><i></i></div>
+      <button id="egTap" aria-label="여기를 두드리세요">${ICON}</button>
+      <div class="egTaps">${'<i></i>'.repeat(8)}</div><p class="egH" id="egCnt">메트로놈 8번을 들은 뒤, 같은 박자로 8번 두드려요</p></div>
+     <div id="egRes" hidden></div>`;
+    document.body.append(D);
+    D.addEventListener('close',()=>{stopRun();if(history.state?.egg)history.back()});
+    $('egTap').addEventListener('pointerdown',e=>{e.preventDefault();tap(e)});
+    D.addEventListener('click',e=>{if(e.target===D)D.close()})};
+  addEventListener('popstate',()=>{if(D?.open&&!history.state?.egg)D.close()});
+  const stopRun=()=>{if(!run)return;cancelAnimationFrame(run.raf);try{run.g.disconnect()}catch{}run=null};
+  // 소리가 실제로 나오는 시각 기준으로 맞춘다 (출력 지연 포함)
+  const heard=pt=>{if(ac.getOutputTimestamp){const o=ac.getOutputTimestamp();if(o.contextTime&&o.performanceTime)return o.contextTime+(pt-o.performanceTime)/1000}return ac.currentTime-((ac.outputLatency||0)+(ac.baseLatency||0))+(pt-performance.now())/1000};
+  async function eggOpen(){if(playing)return;if(!D)build();if(!D.open){history.pushState({egg:1},'');D.showModal()}await start()}
+  async function start(){stopRun();$('egRun').hidden=false;$('egRes').hidden=true;$('egRes').innerHTML='';
+    D.querySelectorAll('.egTaps i').forEach(i=>i.className='');D.querySelectorAll('.egDots i').forEach(i=>i.className='');
+    const bpm=60+Math.floor(Math.random()*121),spb=60/bpm;$('egBpm').textContent=bpm;$('egMsg').textContent='잘 들어 보세요';$('egCnt').textContent='메트로놈 8번을 들은 뒤, 같은 박자로 8번 두드려요';$('egTap').classList.remove('go');
+    sound();try{await ac.resume()}catch{}
+    if(ac.state!=='running'){$('egMsg').textContent='소리를 켜지 못했어요. 닫았다가 다시 열어 주세요.';return}
+    const g=ac.createGain();g.gain.value=Math.max(.15,$('vol').value**2);g.connect(ac.destination);
+    const t0=ac.currentTime+.6;for(let i=0;i<8;i++)click(t0+i*spb,i%4===0?2:1,g);
+    run={bpm,spb,t0,g,taps:[],raf:0,last:-1,done:false};const r=run;
+    const dots=[...D.querySelectorAll('.egDots i')];
+    const loop=()=>{if(run!==r)return;const h=heard(performance.now()),k=Math.floor((h-r.t0)/r.spb+1e-3);
+      if(k!==r.last&&k>=0&&k<16){r.last=k;dots.forEach((d,i)=>d.className=i===k%4?(i===0?'on r':'on'):'');
+        if(k===7){$('egMsg').textContent='다음 박부터 두드리세요';$('egTap').classList.add('go')}
+        if(k===8)$('egMsg').textContent='지금! 소리 없이 박자를 이어 가세요'}
+      if(h>r.t0+16.6*r.spb){finish();return}
+      r.raf=requestAnimationFrame(loop)};
+    r.raf=requestAnimationFrame(loop)}
+  function tap(e){const r=run;if(!r||r.done||r.taps.length>=8)return;const h=heard(e.timeStamp||performance.now()),b=(h-r.t0)/r.spb;if(b<7.5)return;
+    const idx=Math.min(15,Math.max(8,Math.round(b))),err=(h-(r.t0+idx*r.spb))*1000;r.taps.push(err);
+    const el=D.querySelectorAll('.egTaps i')[r.taps.length-1],a=Math.abs(err);el.className=a<=30?'ok':a<=70?'mid':'bad';
+    $('egCnt').textContent=`${r.taps.length} / 8 · 초록 = 정확, 노랑 = 살짝 어긋남, 빨강 = 많이 어긋남`;
+    $('egTap').classList.remove('hit');void $('egTap').offsetWidth;$('egTap').classList.add('hit');
+    if(r.taps.length>=8)setTimeout(()=>{if(run===r)finish()},250)}
+  function finish(){const r=run;if(!r||r.done)return;r.done=true;stopRun();
+    const t=r.taps,R=$('egRes');$('egRun').hidden=true;R.hidden=false;
+    const btn=(a,b)=>`<div class="egBtns"><button class="eg2" id="egX">닫기</button><button class="eg1" id="egY">${b}</button></div>`;
+    if(t.length<4){R.innerHTML=`<p class="egT">진단 불가</p><p class="egD">두드린 횟수가 부족해요 (${t.length}/8)<br>소리가 멈춘 뒤에도 같은 박자로 계속 두드려 주세요</p>${btn(0,'다시 진단')}`}
+    else{const m=t.reduce((s,x)=>s+Math.abs(x),0)/t.length,bias=t.reduce((s,x)=>s+x,0)/t.length,sd=Math.sqrt(t.reduce((s,x)=>s+(x-bias)**2,0)/t.length),M=Math.round(m),Bi=Math.round(bias),S=Math.round(sd);
+      const grade=m<=20?'cure':m<=45?'mild':'bad',trend=bias>12?`${bias>25?'많이':'조금'} 느림 (+${Bi} ms)`:bias<-12?`${bias<-25?'많이':'조금'} 빠름 (${Bi} ms)`:'고름';
+      if(grade==='cure'){R.innerHTML=`<div class="egCure"><span class="egBig">${ICON}</span><span class="sp s1">✦</span><span class="sp s2">✧</span><span class="sp s3">✦</span></div>
+        <p class="egT big">완치 판정 🎉</p><p class="egD">평균 오차 ${M} ms · 흔들림 ±${S} ms · ♩=${r.bpm}<br>반창고를 떼셔도 됩니다</p>${btn(0,navigator.share?'자랑하기':'다시 진단')}`;
+        lg.classList.add('cured');setTimeout(()=>lg.classList.remove('cured'),15000)}
+      else{const name=grade==='mild'?'경증 박치':'중증 박치',desc=grade==='mild'?(bias<-12?'박자는 대체로 맞지만 살짝 서두르는 편이에요':bias>12?'박자는 대체로 맞지만 살짝 끌리는 편이에요':'박자는 대체로 맞지만 조금씩 흔들려요'):(bias<-25?'박자가 앞으로 많이 쏠려요':bias>25?'박자가 뒤로 많이 처져요':'박자 감각이 아직 많이 흔들려요');
+        const rx=grade==='mild'?'메트로놈 하루 10분 복용, 식후 30분':'메트로놈 하루 3회 복용 · 박치테라피 집중 치료',d=new Date();
+        R.innerHTML=`<div class="egRx"><span class="egStamp">${grade==='mild'?'경증':'중증'}</span><h4>처 방 전 <span>${d.getFullYear()}. ${d.getMonth()+1}. ${d.getDate()}</span></h4>
+          <p class="egN">${name}</p><p class="egS">${desc}</p>
+          <div class="egRow"><span>템포</span><b>♩ = ${r.bpm}</b></div><div class="egRow"><span>평균 오차</span><b>${M} ms</b></div><div class="egRow"><span>경향</span><b>${trend}</b></div><div class="egRow"><span>흔들림</span><b>±${S} ms</b></div>
+          <div class="egBar"><i style="width:${Math.max(4,Math.min(100,100-m))}%"></i></div><div class="egScale"><span>중증</span><span>경증</span><span>완치</span></div>
+          <p class="egP"><b>처방</b> ${rx}<br><small>박치테라피 원장 🩹</small></p></div>${btn(0,'다시 진단')}`}
+      r.res={M,S,bpm:r.bpm,grade}}
+    $('egX').onclick=()=>D.close();
+    $('egY').onclick=async()=>{if(r.res?.grade==='cure'&&navigator.share){try{await navigator.share({title:'박치테라피',text:`박치테라피 진단 결과: 완치 판정 🎉 (평균 오차 ${r.res.M} ms, ♩=${r.res.bpm})`})}catch{}return}start()}}
+})();
 }

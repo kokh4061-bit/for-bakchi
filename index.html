@@ -245,4 +245,30 @@ body #apanel:not([hidden]){flex:0 1 auto;min-height:0;overflow-y:auto;overscroll
 @media (display-mode: fullscreen) and (max-height:500px) and (orientation:landscape){
  body:not(.hm):not(.fs) header{padding:0!important;min-height:0;top:max(12px,env(safe-area-inset-top))!important}
 }
+</style><style id="eggCss">
+/* 이스터에그: 박치 진단 */
+#dEgg{width:min(440px,calc(100vw - 24px));margin:auto auto max(16px,env(safe-area-inset-bottom));border-radius:26px;background:#fff;color:#16294a;padding:22px 20px 20px;text-align:center;overscroll-behavior:contain}
+#dEgg::backdrop{background:#0f1a2bcc}
+.egT{font-weight:800;font-size:22px;margin:4px 0 2px}.egT.big{font-size:26px}.egD{color:#53677a;font-size:15px;margin:0 0 10px;line-height:1.5}.egB{margin:0;font-size:15px;color:#53677a}.egB b{color:#16294a}
+.egDots{display:flex;justify-content:center;gap:12px;margin:12px 0 14px}.egDots i{width:18px;height:18px;border-radius:50%;background:#cfe3dc;transition:transform .08s}.egDots i.on{background:#16294a;transform:scale(1.15)}.egDots i.r{background:#d2432b}
+#egTap{width:150px;height:150px;border:0;border-radius:34px;background:#BFE0D6;padding:10px;box-shadow:0 0 0 10px #bfe0d655;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:box-shadow .2s}
+#egTap svg{width:100%;height:100%;display:block}#egTap.go{box-shadow:0 0 0 10px #2f7d6355}#egTap.hit{animation:egHit .12s ease-out}
+@keyframes egHit{50%{transform:scale(.94)}}
+.egTaps{display:flex;justify-content:center;gap:8px;margin:16px 0 6px}.egTaps i{width:26px;height:8px;border-radius:4px;background:#e3ece8}.egTaps i.ok{background:#2f7d63}.egTaps i.mid{background:#e0a33a}.egTaps i.bad{background:#d2432b}
+.egH{color:#6b7d8c;font-size:13px;margin:6px 0 0}
+.egRx{position:relative;border:2px dashed #cfdcd7;border-radius:16px;padding:14px 16px;text-align:left}
+.egRx h4{margin:0 0 8px;font-size:15px;color:#53677a;display:flex;justify-content:space-between}.egRx h4 span{font-weight:500}
+.egN{font-size:24px;font-weight:800;margin:2px 0}.egS{margin:0 0 10px;color:#53677a;font-size:14px}
+.egRow{display:flex;justify-content:space-between;font-size:15px;padding:5px 0;border-bottom:1px solid #eef3f1}
+.egBar{height:10px;border-radius:5px;background:#e6efeb;position:relative;margin:12px 0 4px}.egBar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:#2f7d63}
+.egScale{display:flex;justify-content:space-between;font-size:12px;color:#8a99a5}.egP{margin:12px 0 0;font-size:15px}.egP small{color:#53677a}
+.egStamp{position:absolute;right:16px;top:44px;transform:rotate(-12deg);border:3px solid #d2432b;color:#d2432b;font-weight:800;font-size:18px;padding:3px 10px;border-radius:8px;opacity:.85}
+.egBtns{display:flex;gap:10px;margin-top:16px}.egBtns button{flex:1;padding:14px 0;border-radius:14px;border:0;font-weight:700;font-size:16px}.eg1{background:#16294a;color:#fff}.eg2{background:#e6efeb;color:#16294a}
+.egCure{position:relative;height:190px}.egBig{position:absolute;left:50%;top:12px;margin-left:-75px;width:150px;height:150px;background:#BFE0D6;border-radius:34px;padding:10px;box-sizing:border-box}.egBig svg{width:100%;height:100%;display:block;overflow:visible}
+.egBig .band{transform-box:fill-box;transform-origin:center;animation:egFall 1.1s .5s cubic-bezier(.5,0,.8,.6) forwards}
+@keyframes egFall{15%{transform:translate(2px,-4px) rotate(-6deg)}100%{transform:translate(38px,120px) rotate(70deg);opacity:0}}
+.egCure .sp{position:absolute;color:#e0a33a;font-size:22px;opacity:0;animation:egSp .9s 1.1s forwards}.sp.s1{left:16%;top:18px}.sp.s2{right:16%;top:6px;animation-delay:1.25s}.sp.s3{left:22%;top:130px;font-size:16px;animation-delay:1.4s}
+@keyframes egSp{40%{opacity:1;transform:scale(1.3)}100%{opacity:.8}}
+#logo.cured>g[transform]{opacity:0;transition:opacity .4s}
+@media (prefers-reduced-motion:reduce){.egBig .band{animation:none;opacity:0}.egCure .sp{animation:none;opacity:.8}}
 </style></body></html>
