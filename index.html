@@ -214,4 +214,15 @@ body #apanel:not([hidden]){flex:0 1 auto;min-height:0;overflow-y:auto;overscroll
 #secb::after{content:"";position:absolute;inset:-9px -4px}
 /* 목록: 긴 제목은 두 줄까지 */
 #songs .sg b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+</style><style id="phMix">
+/* 휴대폰 세로: 음원·클릭 슬라이더를 같은 길이로 나란히, 소리 선택은 오른쪽에 */
+@media (max-width:600px) and (orientation:portrait){
+ footer.open .mo{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;row-gap:6px;align-items:center}
+ .mo #subs{grid-column:1}.mo #ci{grid-column:2;justify-self:end}
+ .mo #avl,.mo label:has(#vol){grid-column:1;display:flex;align-items:center;gap:12px;min-width:0}
+ .mo #avl[hidden]{display:none}
+ .mo #avol,.mo #vol{flex:1;width:auto;min-width:0}
+ .mo label:has(#tone){grid-column:2;grid-row:2;justify-self:end;display:flex;align-items:center;gap:10px}
+ .mo:has(#avl:not([hidden])) label:has(#tone){grid-row:2/span 2}
+}
 </style></body></html>
