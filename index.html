@@ -225,4 +225,15 @@ body #apanel:not([hidden]){flex:0 1 auto;min-height:0;overflow-y:auto;overscroll
  .mo label:has(#tone){grid-column:2;grid-row:2;justify-self:end;display:flex;align-items:center;gap:10px}
  .mo:has(#avl:not([hidden])) label:has(#tone){grid-row:2/span 2}
 }
+</style><style id="mixB">
+/* 태블릿 세로·휴대폰 가로: 설정 줄을 두 줄로 — 윗줄 박 나누기·카운트인·소리, 아랫줄 음원/클릭 슬라이더 반반 */
+@media (orientation:portrait) and (min-width:601px),(orientation:landscape) and (max-height:500px){
+ .mo{gap:8px 14px!important;flex:1 1 100%!important;width:100%;box-sizing:border-box}
+ .mo::after{content:"";order:4;flex-basis:100%;height:0}
+ .mo #subs{order:1}.mo #ci{order:2}.mo label:has(#tone){order:3;margin-left:auto;display:flex;align-items:center;gap:10px}
+ .mo #avl{order:5}.mo label:has(#vol){order:6}
+ .mo #avl,.mo label:has(#vol){flex:0 1 calc(50% - 7px);display:flex;align-items:center;gap:12px;min-width:0}
+ .mo #avl[hidden]{display:none}
+ .mo #avol,.mo #vol{flex:1;width:auto!important;min-width:0}
+}
 </style></body></html>
