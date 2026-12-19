@@ -236,4 +236,13 @@ body #apanel:not([hidden]){flex:0 1 auto;min-height:0;overflow-y:auto;overscroll
  .mo #avl[hidden]{display:none}
  .mo #avol,.mo #vol{width:100%!important;min-width:0;margin:0}
 }
-</style><style id="moreFix">/* 설정 버튼도 다른 버튼처럼 grid로 — 사파리에서 아이콘이 기준선에 맞춰 치우치지 않게 */@media(max-width:1000px){body:not(.fs) #more{display:grid;justify-items:center;align-content:center}}#more svg{display:block}</style></body></html>
+</style><style id="moreFix">/* 설정 버튼도 다른 버튼처럼 grid로 — 사파리에서 아이콘이 기준선에 맞춰 치우치지 않게 */@media(max-width:1000px){body:not(.fs) #more{display:grid;justify-items:center;align-content:center}}#more svg{display:block}</style><style id="fsApp">
+/* 안드로이드 설치 앱(전체 화면으로 실행): 상태 표시줄이 없으니 상단바가 화면 끝에 붙지 않게 위쪽 여유 */
+@media (display-mode: fullscreen){
+ body:not(.hm):not(.fs) header{padding-top:max(18px,calc(env(safe-area-inset-top) + 8px))!important;padding-bottom:12px!important;min-height:74px}
+ body.hm header{padding-top:max(22px,calc(env(safe-area-inset-top) + 10px))!important}
+}
+@media (display-mode: fullscreen) and (max-height:500px) and (orientation:landscape){
+ body:not(.hm):not(.fs) header{padding:0!important;min-height:0;top:max(12px,env(safe-area-inset-top))!important}
+}
+</style></body></html>

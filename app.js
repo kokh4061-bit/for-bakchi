@@ -373,7 +373,9 @@ $('more').onclick=()=>{const v=document.querySelector('footer').classList.toggle
 // 상태 표시줄 색: iOS 홈 화면 앱은 theme-color 값만 바꾸면 다시 읽지 않아서, 태그를 통째로 갈아 끼운다
 let tcSaved=null;const themeFs=on=>{const h=document.head;if(on){if(tcSaved)return;tcSaved=[...h.querySelectorAll('meta[name=theme-color]')];tcSaved.forEach(m=>m.remove());const m=document.createElement('meta');m.name='theme-color';m.content='#ffffff';m.id='tcFs';h.append(m)}else{if(!tcSaved)return;document.getElementById('tcFs')?.remove();tcSaved.forEach(m=>h.append(m));tcSaved=null;dispatchEvent(new Event('tcsync'))}};
 // 크게 보기: 메뉴와 템포 줄을 접는다. 브라우저가 허락하면 진짜 전체 화면도 함께 쓴다
-const can=()=>!!document.fullscreenEnabled,wide=v=>{if(v){if(editing)setEdit(false);panel(false)}const on=document.body.classList.toggle('fs',v&&!!song);themeFs(on);$('full').classList.toggle('done',on);$('full').setAttribute('aria-label',on?'전체 화면 끝내기':'크게 보기')};
+// 안드로이드 설치 앱이 처음부터 전체 화면(manifest display_override)으로 열렸으면 전체 화면 API를 다시 부르지 않는다 — 크롬의 '전체 화면 종료' 안내가 뜨지 않게
+const FSAPP=matchMedia('(display-mode: fullscreen)').matches&&!document.fullscreenElement;
+const can=()=>!!document.fullscreenEnabled&&!FSAPP,wide=v=>{if(v){if(editing)setEdit(false);panel(false)}const on=document.body.classList.toggle('fs',v&&!!song);themeFs(on);$('full').classList.toggle('done',on);$('full').setAttribute('aria-label',on?'전체 화면 끝내기':'크게 보기')};
 const leave=async()=>{wide(false);if(document.fullscreenElement&&!(AFS&&song))try{await document.exitFullscreen()}catch{}};
 $('full').onclick=async()=>{if(document.body.classList.contains('fs')){leave();return}const up=innerHeight>innerWidth;wide(true);if(can()&&!document.fullscreenElement)try{await document.documentElement.requestFullscreen();if(up)await screen.orientation?.lock?.('portrait')}catch{}};
 $('exit').onclick=leave;
