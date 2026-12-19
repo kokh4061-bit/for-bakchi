@@ -248,15 +248,19 @@ function sound(){if(ac)return;ac=new (window.AudioContext||window.webkitAudioCon
 // 전화나 다른 앱 때문에 멈춘 오디오는 새로 만든다
 function resetSound(){try{ac?.close()}catch{}ac=null;bus=null;abus=null;src=null;st=null;stFor=null}
 async function play(noCount){if(song&&!song.bars.length){toast('먼저 마디를 표시해 주세요.');return}if(editing)setEdit(false);
-  loud(true);sound();
-  try{await Promise.race([ac.resume(),new Promise(r=>setTimeout(r,900))])}catch{}
-  if(ac.state!=='running'){resetSound();loud(false);toast('소리를 켜지 못했어요. 재생을 한 번 더 눌러 주세요.',6000);return}
+  loud(true);if(ac&&ac.state!=='running'&&ac.state!=='suspended')resetSound();sound();
+  const on=async()=>{try{await Promise.race([ac.resume(),new Promise(r=>setTimeout(r,700))])}catch{}return ac.state==='running'};
+  // 안 켜지면 오디오를 새로 만들어 한 번 더 시도한다
+  if(!await on()){resetSound();sound();if(!await on()){resetSound();loud(false);toast('소리를 켜지 못했어요. 재생을 한 번 더 눌러 주세요.',6000);return}}
   bus=ac.createGain();bus.gain.value=$('vol').value**2;bus.connect(ac.destination);vis=[];lastLine=null;if(pos>=seq().length)pos=0;
   if(A)await ready();if(playing||!ac)return;nx={sync:true,o:song?pos:0,k:0,t:ac.currentTime+(A?.35:.12),c:noCount!==true&&$('ci').getAttribute('aria-pressed')==='true'&&song?1:0};playing=true;sched();timer=setInterval(sched,25);raf=requestAnimationFrame(frame);follow();ui();
   try{lock=await navigator.wakeLock?.request('screen')}catch{}}
 function stop(){if(!playing)return;playing=false;glide=null;lastGlide=-1;clearInterval(timer);cancelAnimationFrame(raf);bus?.disconnect();nx=null;vis=[];hush();loud(false);lamp(-1,$('beats').children.length||4);lock?.release?.().catch(()=>{});lock=null;ui();if(song){mark();cursor()}}
 const jump=(o,noCount)=>{const p=playing;if(p)stop();pos=Math.max(0,Math.min(o,seq().length-1));mark();cursor();follow(true);ui();if(p)play(noCount)};
-document.addEventListener('visibilitychange',()=>{if(playing)sched()});
+document.addEventListener('visibilitychange',()=>{if(playing)sched();if(!document.hidden)wake()});
+// 다른 앱에 다녀오면 아이폰은 오디오를 '중단' 상태로 두고, 그 상태에서는 다시 켜지지 않는다 → 돌아온 순간 정리해 두고 재생을 누르면 새로 만든다
+function wake(){if(!ac||ac.state==='running')return;if(playing)stop();resetSound()}
+addEventListener('pageshow',e=>{if(e.persisted)wake()});
 
 // ---- 음원: 악보 시간에 첫 박 위치를 더해 같은 시계로 재생 ----
 let A=null,src=null,st=null,stFor=null,abus=null,loadNo=0;
