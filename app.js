@@ -114,7 +114,12 @@ function wave(p,w){const k=w/p.W,c=p.cv,g=c.getContext('2d');c.width=w;c.height=
 let rz;new ResizeObserver(()=>{clearTimeout(rz);rz=setTimeout(()=>{if(song){size();follow(true)}},120)}).observe(main);
 
 // ---- 마디 표시 ----
-const seq=()=>loop?Array.from({length:loop[1]-loop[0]+1},(_,i)=>loop[0]+i):ord;
+// 구간 반복: 고른 시작~끝 마디를 실제 연주 순서(도돌이표 반복 포함)에서 잘라 쓴다 — 음원 위치와 순서가 같아야 소리가 난다
+let lrC={l:null,o:null,v:null,s:null};
+function loopRange(){if(!loop)return null;if(lrC.l===loop&&lrC.o===ord)return lrC.v;let v=null;
+  for(let j=0;j<ord.length&&!v;j++)if(ord[j]===loop[0])for(let k=j;k<ord.length;k++)if(ord[k]===loop[1]){v=[j,k];break}
+  lrC={l:loop,o:ord,v,s:v?ord.slice(v[0],v[1]+1):Array.from({length:loop[1]-loop[0]+1},(_,i)=>loop[0]+i)};return v}
+const seq=()=>{if(!loop)return ord;loopRange();return lrC.s};
 function refresh(){N=E.nums(song.bars);C=E.carry(song.bars,song.tempo);ord=E.order(song.bars);if(song.custom){try{ord=E.fromText(song.custom,song.bars)}catch{song.custom=null;toast('마디가 바뀌어서 연주 순서를 자동으로 다시 만들었어요.')}}
   if(loop&&loop[1]>=song.bars.length)loop=null;pos=Math.min(pos,Math.max(0,seq().length-1));
   cum=[];let t=0;for(const i of ord){cum.push(t);t+=C[i].time[0]*(song.bars[i].rest||1)*240/C[i].time[1]/C[i].tempo}total=t;
@@ -261,7 +266,7 @@ async function useAudio(m){if(m&&A&&A.m===m)return;dropAudio();if(!m)return;cons
   try{const b=await ac.decodeAudioData(m.bytes.slice(0));if(my===loadNo)A={m,buf:b,dirty:false}}catch(e){console.error(e);toast('음원을 열지 못했어요. MP3, M4A, WAV 파일인지 확인해 주세요.',6000);throw e}}
 async function ready(){if(!abus){abus=ac.createGain();abus.connect(ac.destination)}abus.gain.value=$('avol').value**2;
   if((rate!==1||A.m.semi)&&stFor!==A){const a=A;try{const n=await SignalsmithStretch(ac,{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2]});const L=a.buf.getChannelData(0),R=a.buf.numberOfChannels>1?a.buf.getChannelData(1):L;await n.addBuffers([L.slice(),R.slice()]);if(a!==A)return;st?.disconnect();n.connect(abus);st=n}catch(e){console.error(e);st=null;toast('이 브라우저에서는 배속할 때 음원의 높이도 함께 바뀌어요.',6000)}stFor=a}}
-function audioAt(t,o,extra){let s=null;if(loop){const L=loop[1]-loop[0]+1;for(let j=0;j+L<=ord.length;j++)if(ord[j]===loop[0]&&ord[j+L-1]===loop[1]){s=cum[j+o];break}}else s=cum[o];
+function audioAt(t,o,extra){let s=null;if(loop){const r=loopRange();if(r)s=cum[r[0]+o]}else s=cum[o];
   const at=s==null?null:A.m.off+(s)/ratio()+extra,useSt=st&&stFor===A&&(rate!==1||A.m.semi);
   if(src){try{src.stop(t)}catch{}src=null}if(st)st.schedule(useSt&&at!=null?{output:t,active:true,input:at,rate,semitones:A.m.semi||0}:{output:t,active:false});
   if(at==null||at>=A.buf.duration||useSt)return;src=ac.createBufferSource();src.buffer=A.buf;src.playbackRate.value=rate;src.connect(abus);src.start(at<0?t-at/rate:t,Math.max(0,at))}
@@ -431,11 +436,11 @@ for(const[x,y]of[[106,300],[476,300]])h+=`<circle cx="${x}" cy="${y}" r="27" fil
 [[90,7],[230,10],[370,14],[510,19]].forEach(([y,w])=>{h+=`<rect y="${y+w+7}" width="600" height="${w}" fill="#0c1830"/><rect y="${y}" width="600" height="${w}" fill="#9b978f"/><rect y="${y}" width="600" height="${w*.35}" fill="#f1eee8"/>`});
 [[106,90,7,'C'],[476,230,10,'A'],[476,370,14,'E']].forEach(([x,y,w,t])=>{h+=`<circle cx="${x}" cy="${y+w/2}" r="36" fill="#d9482f"/><text x="${x}" y="${y+w/2+13}" text-anchor="middle" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="600" font-size="38" fill="#fff">${t}</text>`});$('neck').innerHTML=h}
 if(AFS)document.addEventListener('pointerup',e=>{if(song&&!e.target.closest?.('#home,input,label,dialog'))afsOn()});foot();ui();list();const last=store.get('last',null);if(last)tx('readonly',o=>o.get(last)).then(s=>{if(s&&!song)show(s)});
-// ---- 이스터에그: 박치 진단 — 목록 화면에서 로고를 빠르게 5번 누르면 열린다 ----
+// ---- 이스터에그: 박치 진단 — 목록 화면에서 로고를 빠르게 4번 누르면 열린다 ----
 // 템포 60~180 무작위, 메트로놈 8번을 들려준 뒤 소리는 끄고 4박 표시만 계속 움직인다. 그동안 8번 두드린 시간을 재서 처방전을 준다.
 (()=>{const lg=$('logo');if(!lg)return;let n=0,lt=0;
   lg.style.cursor='pointer';
-  lg.addEventListener('pointerdown',()=>{if(song)return;const t=performance.now();n=t-lt<500?n+1:1;lt=t;if(n>=5){n=0;eggOpen()}});
+  lg.addEventListener('pointerdown',()=>{if(song)return;const t=performance.now();n=t-lt<500?n+1:1;lt=t;if(n>=4){n=0;eggOpen()}});
   const ICON=`<svg viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(50 50) scale(1.07) translate(-48.5 -49.5)"><ellipse cx="39" cy="71.5" rx="13.4" ry="9.8" transform="rotate(-22 39 71.5)" fill="#1A2B4C"/><rect x="49.2" y="16" width="5.8" height="56" rx="1.6" fill="#1A2B4C"/><path d="M54 16.5h1c2 10.2 18.4 12.7 17.4 30.1-.4 6.2-3.1 9.2-5.7 11.3 2.1-8.2 1-15.4-11.7-20.4H54z" fill="#1A2B4C"/><g class="band"><g transform="rotate(-28 52.1 43)"><rect x="32.6" y="35.4" width="39" height="15.2" rx="7.6" fill="#F2D2B4" stroke="#D9A77F" stroke-width=".9"/><rect x="46" y="35.85" width="12.2" height="14.3" fill="#E6BB93"/><g fill="#C9966E"><circle cx="49.4" cy="40.3" r="1"/><circle cx="54.8" cy="40.3" r="1"/><circle cx="49.4" cy="45.7" r="1"/><circle cx="54.8" cy="45.7" r="1"/><circle cx="37.6" cy="43" r=".8"/><circle cx="66.6" cy="43" r=".8"/></g></g></g></g></svg>`;
   let D=null,run=null;
   const build=()=>{D=document.createElement('dialog');D.id='dEgg';D.setAttribute('aria-label','박치 진단');
