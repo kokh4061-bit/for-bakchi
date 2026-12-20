@@ -24,13 +24,17 @@ function align(x,sr,tempo,marks){const dur=x.length/sr,O=onset(x,sr),n=O.v.lengt
   // 구간별로 격자에서 얼마나 벗어나는지
   let drift=0;for(let a=0;a+16<dur;a+=16){let m=[-1,0];for(let d=-.14;d<=.14;d+=.005){const s=comb(bpm,B[2]+d,a,a+16);if(s>m[0])m=[s,d]}drift=Math.max(drift,Math.abs(m[1]))}
   // 격자 위 후보 가운데 코드가 가장 잘 맞는 첫 박
-  const M0=marks.length,K=tempo/bpm,M=marks.map(m=>({...m,p:triad(m.c)})).filter(m=>m.p);let off=null,by='sound',marg=0;
-  const c0=Math.ceil((fs-(M0>=8?24:4)*st-B[2])/st),c1=Math.floor((Math.min(dur*.5,fs+45)-B[2])/st);
+  const M0=marks.length,K=tempo/bpm,M=marks.map(m=>({...m,p:triad(m.c)})).filter(m=>m.p);let off=null,by='sound',marg=0,shift=0;
+  // 8분 격자는 박과 '박 사이'를 구분하지 못한다 → 4분 격자에서 더 센 쪽을 박으로 정하고, 첫 박 후보는 박 위에서만 고른다
+  {const q=(o)=>{let v=0,c=0;for(let t=o+Math.ceil((0-o)/(2*st))*2*st;t<dur-2;t+=2*st){v+=at(t);c++}return c?v/c:0};if(q(B[2]+st)>q(B[2])*1.05)B[2]+=st}
+  const c0=2*Math.ceil((fs-(M0>=8?24:4)*st-B[2])/st/2),c1=Math.floor((Math.min(dur*.5,fs+45)-B[2])/st);
   if(M.length>=8){const X=chroma(x,sr),cum=[new Float64Array(12)];for(const c of X.C){const p=cum[cum.length-1],q=new Float64Array(12);for(let i=0;i<12;i++)q[i]=p[i]+c[i];cum.push(q)}
-    const R=[];for(let k=c0;k<=c1;k++){const o=B[2]+k*st;let s=0,w=0;for(const m of M){const a=Math.round((o+m.t*K)*X.fr),z=Math.round((o+(m.t+m.d)*K)*X.fr);w+=m.d;if(a<0||z>=cum.length||z<=a)continue;let e=0,l=0;for(let i=0;i<12;i++){const v=(cum[z][i]-cum[a][i])/(z-a);l+=v*v;if(m.p.includes(i))e+=v}s+=m.d*e/Math.sqrt(3*l||1)}R.push([s/w,o,k])}
-    R.sort((a,b)=>b[0]-a[0]);if(R.length){off=R[0][1];by='chord';marg=R[0][0]-(R.find(r=>Math.abs(r[2]-R[0][2])>1)||[0])[0]}}
-  if(off===null){let k=Math.round((fs-B[2])/st);off=B[2]+k*st}
-  return{off:Math.round(off*1000)/1000,bpm:Math.round(bpm*100)/100,drift,strength,by,marg,first:fs,dur}}
+    // 반음 내림 튜닝·카포·다른 키 음원이면 악보 코드 이름과 실제 소리가 어긋난다 → 12개 키를 모두 맞춰 보고 가장 잘 맞는 키로 고른다
+    const R=[];for(let k=c0;k<=c1;k+=2){const o=B[2]+k*st,s=new Float64Array(12);let w=0;for(const m of M){const a=Math.round((o+m.t*K)*X.fr),z=Math.round((o+(m.t+m.d)*K)*X.fr);w+=m.d;if(a<0||z>=cum.length||z<=a)continue;const v=new Float64Array(12);let l=0;for(let i=0;i<12;i++){v[i]=(cum[z][i]-cum[a][i])/(z-a);l+=v[i]*v[i]}const nl=Math.sqrt(3*l||1);for(let tr=0;tr<12;tr++){let e=0;for(const q of m.p)e+=v[(q+tr)%12];s[tr]+=m.d*e/nl}}for(let tr=0;tr<12;tr++)R.push([s[tr]/w,o,k,tr])}
+    {const tb=new Float64Array(12);for(const r of R)tb[r[3]]=Math.max(tb[r[3]],r[0]);let bt=0;for(let tr=1;tr<12;tr++)if(tb[tr]>tb[bt]+1e-9)bt=tr;for(let i=R.length-1;i>=0;i--)if(R[i][3]!==bt)R.splice(i,1);shift=bt>6?bt-12:bt}
+    R.sort((a,b)=>b[0]-a[0]);if(R.length){off=R[0][1];by='chord';marg=R[0][0]-(R.find(r=>Math.abs(r[2]-R[0][2])>2)||[0])[0]}}
+  if(off===null){let k=Math.round((fs-B[2])/st/2)*2;off=B[2]+k*st}
+  return{off:Math.round(off*1000)/1000,bpm:Math.round(bpm*100)/100,drift,strength,by,marg,shift,first:fs,dur}}
 // ---- 악보 없이: 템포, 첫 박, 마디, 송폼 ----
 const mid=(a)=>{const b=Array.from(a).sort((x,y)=>x-y);return b[b.length>>1]||0};
 function features(x,sr){const O=onset(x,sr),N=1024,H=256,F=Math.floor(x.length/H),low=new Float32Array(F),B=10,env=[];let p=0;
