@@ -556,10 +556,10 @@ if(AFS)document.addEventListener('pointerup',e=>{if(song&&!e.target.closest?.('#
     T.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;y0=e.clientY;t0=performance.now();dy=0;dA.classList.add('drag');dA.classList.remove('back');T.setPointerCapture(e.pointerId)});
     T.addEventListener('pointermove',e=>{if(y0===null)return;dy=Math.max(0,e.clientY-y0);dA.style.transform=dy?`translateY(${dy}px)`:''});
     const end=()=>{if(y0===null)return;const v=dy/Math.max(1,performance.now()-t0);y0=null;dA.classList.remove('drag');dA.classList.add('back');
-      if(dy>Math.min(140,dA.offsetHeight*.3)||v>.6&&dy>30){dA.style.transform=`translateY(${dA.offsetHeight+20}px)`;setTimeout(()=>{close_();dA.classList.remove('back');dA.style.transform=''},190)}else dA.style.transform=''};
+      if(dy>Math.min(140,dA.offsetHeight*.3)||v>.6&&dy>30){dA.style.transform=`translateY(${dA.offsetHeight+20}px)`;setTimeout(()=>{dA.classList.add('gone');close_()},190)}else dA.style.transform=''};
     T.addEventListener('pointerup',end);T.addEventListener('pointercancel',end)}
   $('about').onclick=open_;$('abX').onclick=close_;dA.addEventListener('click',e=>{if(e.target!==dA)return;const r=dA.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)close_()});
-  dA.addEventListener('close',()=>{if(history.state?.about)history.back()});
+  dA.addEventListener('close',()=>{dA.classList.remove('gone','back','drag');dA.style.transform='';if(history.state?.about)history.back()});
   addEventListener('popstate',()=>{if(dA.open&&!history.state?.about)dA.close()});
 }
 }
