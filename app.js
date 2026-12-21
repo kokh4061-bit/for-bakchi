@@ -549,7 +549,7 @@ if(AFS)document.addEventListener('pointerup',e=>{if(song&&!e.target.closest?.('#
     $('abM').href='mailto:kokh4061@hanmail.net?subject='+encodeURIComponent('[박치테라피] 문제·의견')+'&body='+encodeURIComponent(body)}
   $('abM').onclick=mail;
   function open_(){$('abV').textContent='버전 '+(APP.v||'알 수 없음');const N=$('abN');N.textContent='';for(const t of APP.notes||[]){const li=document.createElement('li');li.textContent=t;N.append(li)}N.parentNode.hidden=!(APP.notes||[]).length;mail();
-    if(!dA.open){history.pushState({about:1},'');dA.showModal()}check()}
+    if(!dA.open){history.pushState({about:1},'');dA.showModal();dA.focus({preventScroll:true})}check()}
   const close_=()=>{if(dA.open)dA.close()};
   // 위쪽(손잡이·제목)을 끌어내리면 닫힌다
   {const T=dA.querySelector('.top');let y0=null,t0=0,dy=0;
