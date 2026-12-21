@@ -20,7 +20,7 @@ let saveWarned=false;
 const save=async()=>{if(!song)return;song.rate=rate;song.at=Date.now();const s=song;if(!await tx('readwrite',o=>o.put(s))&&!saveWarned){saveWarned=true;toast('이 브라우저에는 악보를 저장할 수 없어요. 다음에 다시 열어 주세요.')}};
 let organize=false;
 // 메인 화면: 곡이 있으면 목록이 중심, 없으면 안내 그림
-function foot(){const F=document.querySelector('footer');F.hidden=!song;if(!song){F.classList.remove('tempo','open');$('bpmc').setAttribute('aria-expanded',false);$('more').setAttribute('aria-pressed',false)}$('menu').hidden=!song;document.body.classList.toggle('hm',!song);if(song)$('org').hidden=true;else document.body.classList.remove('fs');$('full').hidden=!song&&!document.fullscreenEnabled}
+function foot(){const F=document.querySelector('footer');F.hidden=!song;if(!song){F.classList.remove('tempo','open');$('bpmc').setAttribute('aria-expanded',false);$('more').setAttribute('aria-pressed',false)}$('menu').hidden=!song;document.body.classList.toggle('hm',!song);if(song)$('org').hidden=true;else document.body.classList.remove('fs');$('about').hidden=!!song;$('full').hidden=!song&&!document.fullscreenEnabled}
 const ago=t=>{const n=new Date(),d=new Date(t),m=Math.floor((n-d)/6e4),day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()),k=Math.round((day(n)-day(d))/864e5),h=d.getHours();
   return k<1?(m<1?'방금 전':m<60?m+'분 전':Math.floor(m/60)+'시간 전'):k<2?`${h<12?'오전':'오후'} ${h%12||12}:${String(d.getMinutes()).padStart(2,'0')}`:k<7?k+'일 전':(d.getFullYear()===n.getFullYear()?'':d.getFullYear()+'년 ')+(d.getMonth()+1)+'월 '+d.getDate()+'일'};
 // 연 날짜로 묶기
@@ -521,4 +521,38 @@ if(AFS)document.addEventListener('pointerup',e=>{if(song&&!e.target.closest?.('#
     $('egX').onclick=()=>D.close();
     $('egY').onclick=async()=>{if(r.res?.grade==='cure'&&navigator.share){try{await navigator.share({title:'박치테라피',text:`박치테라피 진단 결과: 완치 판정 🎉 (평균 오차 ${r.res.M} ms, ♩=${r.res.bpm})`})}catch{}return}start()}}
 })();
+
+// ---- 앱 정보: 지금 버전, 새 버전 확인과 바로 업데이트, 개발자에게 메일 ----
+{const APP=self.APP||{v:'',notes:[]},dA=$('dAbout'),sv=v=>v.replace(/^20\d\d-/,'');let checking=false,latest=null;
+  // 업데이트하고 다시 열렸으면 한 번 알려 준다
+  try{const was=localStorage.getItem('bass.ver');if(APP.v&&was&&was!==APP.v)setTimeout(()=>toast(`${sv(APP.v)} 버전으로 업데이트했어요.`,4000),900);if(APP.v)localStorage.setItem('bass.ver',APP.v)}catch{}
+  const st=(dot,txt,btn,hot)=>{$('abD').className=dot;$('abS').textContent=txt;$('abU').textContent=btn;$('abU').classList.toggle('new',!!hot)};
+  const reg=async()=>{try{return await navigator.serviceWorker?.getRegistration()}catch{return null}};
+  async function check(){if(checking)return;checking=true;$('abU').disabled=true;st('wait','확인하는 중…','업데이트 확인');
+    try{if(!navigator.serviceWorker||!(await reg())){st('','항상 최신 버전으로 열려요','업데이트 확인');checking=false;$('abU').disabled=false;return}if(navigator.onLine===false)throw 0;const r=await fetch('sw.js?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const m=/VERSION\s*=\s*'([^']+)'/.exec(await r.text());latest=m?m[1]:null;(await reg())?.update().catch(()=>{});
+      if(latest&&APP.v&&latest!==APP.v)st('new',`새 버전 ${sv(latest)}이 있어요`,'업데이트',1);else st('','최신 버전이에요 · 방금 확인','업데이트 확인')}
+    catch{latest=null;st('wait','인터넷에 연결되면 확인할 수 있어요','다시 확인')}
+    checking=false;$('abU').disabled=false}
+  async function apply(){$('abU').disabled=true;st('wait','새 버전을 받는 중…','업데이트',1);const R=await reg();
+    const fail=()=>{st('wait','받지 못했어요. 잠시 뒤 다시 눌러 주세요','다시 확인');$('abU').disabled=false;latest=null};
+    if(!R){location.reload();return}const go=w=>w.postMessage('skipWaiting');   // 새 버전이 자리 잡으면 pwa.js가 다시 연다
+    if(R.waiting)return go(R.waiting);try{await R.update()}catch{return fail()}const w=R.installing||R.waiting;if(!w){location.reload();return}
+    if(w.state==='installed')return go(w);w.addEventListener('statechange',()=>{if(w.state==='installed')go(w);else if(w.state==='redundant')fail()});setTimeout(()=>{if(dA.open&&$('abU').disabled)fail()},30000)}
+  $('abU').onclick=()=>latest&&APP.v&&latest!==APP.v?apply():check();
+  function dev(){const u=navigator.userAgent,tp=navigator.maxTouchPoints>1;let d='',o='',b='',m;
+    if(/iPad/.test(u)||/Macintosh/.test(u)&&tp)d='iPad';else if(/iPhone|iPod/.test(u))d='iPhone';else if(ANDROID)d='Android';else if(/Windows/.test(u))d='Windows PC';else if(/Mac/.test(u))d='Mac';else if(/CrOS/.test(u))d='Chromebook';else d='기타 기기';
+    if((m=/OS (\d+)[_.](\d+)/.exec(u))&&/iPhone|iPad/.test(d))o='iOS '+m[1]+'.'+m[2];else if(d==='iPad'&&(m=/Version\/(\d+(\.\d+)?)/.exec(u)))o='iPadOS '+m[1];else if(m=/Android (\d+(\.\d+)?)/.exec(u))o='Android '+m[1];
+    b=/KAKAOTALK/i.test(u)?'카카오톡 브라우저':/NAVER/.test(u)?'네이버 앱':/SamsungBrowser/.test(u)?'삼성 인터넷':/Edg/.test(u)?'Edge':/Whale/.test(u)?'웨일':/FxiOS|Firefox/.test(u)?'Firefox':/CriOS|Chrome/.test(u)?'Chrome':/Safari/.test(u)?'Safari':'기타 브라우저';
+    const md=matchMedia('(display-mode: fullscreen)').matches?'홈 화면 앱, 전체화면':matchMedia('(display-mode: standalone)').matches||navigator.standalone?'홈 화면 앱':'탭에서 열기';
+    return`기기 ${d}${o?' · '+o:''}\r\n브라우저 ${b} (${md})\r\n화면 ${screen.width}×${screen.height}`}
+  function mail(){const body=`불편한 점, 고장 난 것, 있으면 좋겠는 기능 무엇이든 편하게 적어 주세요.\r\n(문제라면 어떤 곡에서, 무엇을 눌렀을 때, 어떻게 됐는지 적어 주시면 더 빨리 고칠 수 있어요)\r\n\r\n\r\n\r\n──────────\r\n아래 정보는 지우지 말아 주세요\r\n버전 ${APP.v||'알 수 없음'}\r\n${dev()}`;
+    $('abM').href='mailto:kokh4061@hanmail.net?subject='+encodeURIComponent('[박치테라피] 문제·의견')+'&body='+encodeURIComponent(body)}
+  $('abM').onclick=mail;
+  function open_(){$('abV').textContent='버전 '+(APP.v||'알 수 없음');const N=$('abN');N.textContent='';for(const t of APP.notes||[]){const li=document.createElement('li');li.textContent=t;N.append(li)}N.parentNode.hidden=!(APP.notes||[]).length;mail();
+    if(!dA.open){history.pushState({about:1},'');dA.showModal()}check()}
+  const close_=()=>{if(dA.open)dA.close()};
+  $('about').onclick=open_;$('abX').onclick=close_;dA.addEventListener('click',e=>{if(e.target!==dA)return;const r=dA.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)close_()});
+  dA.addEventListener('close',()=>{if(history.state?.about)history.back()});
+  addEventListener('popstate',()=>{if(dA.open&&!history.state?.about)dA.close()});
+}
 }
